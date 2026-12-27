@@ -1,0 +1,2 @@
+ALTER TABLE "wallets" ADD COLUMN "account_number" text;--> statement-breakpoint
+ALTER TABLE "wallets" ADD CONSTRAINT "wallets_account_number_chk" CHECK (char_length("wallets"."account_number") between 1 and 40);

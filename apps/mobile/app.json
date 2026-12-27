@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "NAMI",
+    "slug": "nami",
+    "version": "0.5.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["android", "ios"],
+    "android": {
+      "package": "local.nami.app",
+      "versionCode": 2,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#e3f3f1"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "local.nami.app"
+    },
+    "plugins": ["./plugins/with-plain-http"]
+  }
+}

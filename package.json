@@ -1,0 +1,28 @@
+{
+  "name": "nami",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Nami: offline-first personal finance ledger (practice project)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "npm run typecheck -w packages/shared && npm run typecheck -w apps/api && npm run typecheck -w apps/web && npm run typecheck -w apps/mobile",
+    "web": "npm run dev -w apps/web",
+    "web:build": "npm run build -w apps/web",
+    "api": "npm run start -w apps/api",
+    "mobile": "npm run start -w apps/mobile",
+    "mobile:usb": "npm run start -w apps/mobile -- --localhost"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

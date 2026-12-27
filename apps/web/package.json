@@ -1,0 +1,23 @@
+{
+  "name": "@nami/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Nami web app (React + Vite, online only; every save goes through /sync/push)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@nami/shared": "*",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.3"
+  }
+}

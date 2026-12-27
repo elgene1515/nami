@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Shared code runs on phone, web and server: no Node-only APIs allowed.
+    "types": []
+  },
+  "include": ["src", "test"]
+}

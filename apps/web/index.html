@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0f766e" />
+    <title>NAMI</title>
+    <!-- The logo (README "The logo"); made by apps/mobile/scripts/make-icons.mjs. -->
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon-64.png" type="image/png" sizes="64x64" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // Sets the theme before the page draws, so it never flashes the wrong one
+      // (src/theme.tsx keeps it in step afterwards). Same keys: nami.theme, and
+      // nami.token plus a readable nami.user for "signed in" (as
+      // src/api/session.ts load()): signed out, the page follows the system.
+      (function () {
+        var choice = null;
+        try {
+          var user = JSON.parse(localStorage.getItem('nami.user') || 'null');
+          var signedIn = localStorage.getItem('nami.token') && user && typeof user.id === 'string';
+          choice = signedIn ? localStorage.getItem('nami.theme') : null;
+        } catch (e) {
+          /* storage blocked: follow the system */
+        }
+        var theme = choice === 'light' || choice === 'dark' ? choice : 'light';
+        if (theme === 'light' && choice !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.style.colorScheme = theme;
+        var bar = document.querySelector('meta[name="theme-color"]');
+        if (bar) bar.setAttribute('content', theme === 'dark' ? '#111a1f' : '#0f766e');
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

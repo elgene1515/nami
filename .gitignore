@@ -1,0 +1,23 @@
+node_modules/
+dist/
+*.log
+
+# Settings with real values stay on this PC
+.env
+.env.*
+!.env.example
+
+# Local PGlite database and the dev login secret (created when the user starts the API)
+apps/api/.data/
+
+# Code emails saved as files while no email account is set up (stage 4 part B)
+apps/api/dev-outbox/
+
+# Generated native folders (Expo)
+android/
+ios/
+.expo/
+
+# Signing keys never belong in the project (README "Build the APK at home")
+*.keystore
+*.jks
