@@ -35,6 +35,7 @@ export interface Config {
   smtp: SmtpSettings | null;
   /** Where emails are written when they are not sent (absolute path). */
   outboxDir: string;
+  trustProxy: boolean;
 }
 
 export class ConfigError extends Error {}
@@ -110,6 +111,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     devLoginNote,
     smtp: smtpSettings(env),
     outboxDir: path.resolve(API_ROOT, env.DEV_OUTBOX_DIR?.trim() || './dev-outbox'),
+    trustProxy: env.TRUST_PROXY?.trim().toLowerCase() === 'true',
   };
 }
 

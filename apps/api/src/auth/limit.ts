@@ -21,8 +21,18 @@ function socketAddress(c: Context): string | undefined {
   return env?.incoming?.socket?.remoteAddress;
 }
 
+/** On only with TRUST_PROXY=true (server.ts): the host's proxy adds the caller as the LAST X-Forwarded-For entry. */
+let trustProxy = false;
+export function setTrustProxy(on: boolean): void {
+  trustProxy = on;
+}
+
 /** The caller's address on the Node server; "local" inside the tests. */
 function clientAddress(c: Context): string {
+  if (trustProxy) {
+    const last = c.req.header('x-forwarded-for')?.split(',').pop()?.trim();
+    if (last) return last;
+  }
   return socketAddress(c) ?? 'local';
 }
 

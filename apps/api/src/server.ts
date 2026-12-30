@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
-import { AUTH_RATE_LIMIT, fromThisPc } from './auth/limit';
+import { AUTH_RATE_LIMIT, fromThisPc, setTrustProxy } from './auth/limit';
 import { DevAuth, devSecretFromFile } from './auth/verifier';
 import { API_ROOT, ConfigError, loadConfig } from './config';
 import { openDatabase } from './db/client';
@@ -16,6 +16,7 @@ async function main(): Promise<void> {
   if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
   const config = loadConfig();
+  setTrustProxy(config.trustProxy);
   fs.mkdirSync(config.dataDir, { recursive: true });
   const database = await openDatabase(config.dataDir);
   const datasetId = await readDatasetId(database.db);
