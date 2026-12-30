@@ -9,7 +9,7 @@
     "apps/*"
   ],
   "engines": {
-    "node": ">=22"
+    "node": "24.x"
   },
   "scripts": {
     "test": "vitest run",
@@ -18,7 +18,9 @@
     "web:build": "npm run build -w apps/web",
     "api": "npm run start -w apps/api",
     "mobile": "npm run start -w apps/mobile",
-    "mobile:usb": "npm run start -w apps/mobile -- --localhost"
+    "mobile:usb": "npm run start -w apps/mobile -- --localhost",
+    "start": "npm run start -w apps/api",
+    "build": "npm run web:build"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
