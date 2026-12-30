@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { migrate as migratePg } from 'drizzle-orm/node-postgres/migrator';
+import { API_ROOT } from '../config';
 // Opens the server database. v1 uses PGlite only (PostgreSQL inside Node):
 // a folder on disk when the user starts the API, or memory only in tests.
 // (The postgres-js driver for hosted PostgreSQL comes with the Supabase move.)
@@ -22,7 +23,7 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 /** Something that can run a query: the database or an open transaction. */
 export type Queryable = Db | Tx;
 
-export const MIGRATIONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../drizzle');
+export const MIGRATIONS_DIR = path.join(API_ROOT, 'drizzle');
 
 export interface Database {
   db: Db;
