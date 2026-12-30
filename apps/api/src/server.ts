@@ -8,7 +8,7 @@ import { AUTH_RATE_LIMIT, fromThisPc } from './auth/limit';
 import { DevAuth, devSecretFromFile } from './auth/verifier';
 import { API_ROOT, ConfigError, loadConfig } from './config';
 import { openDatabase } from './db/client';
-import { OutboxMailer, RoutingMailer, SmtpMailer } from './mail/mailer';
+import { OutboxMailer, RoutingMailer, SmtpMailer, RefusingMailer } from './mail/mailer';
 import { readDatasetId } from './sync/devices';
 
 async function main(): Promise<void> {
@@ -26,13 +26,18 @@ async function main(): Promise<void> {
     datasetId,
     minSchemaVersion: config.minSchemaVersion,
     corsOrigins: config.corsOrigins,
-    mailer: new RoutingMailer(new OutboxMailer(config.outboxDir), config.smtp ? new SmtpMailer(config.smtp) : null),
+    // Online: no outbox files. A made-up address gets "the email could not be sent".
+    mailer: new RoutingMailer(
+      config.production ? new RefusingMailer() : new OutboxMailer(config.outboxDir),
+      config.smtp ? new SmtpMailer(config.smtp) : null,
+    ),
     // Never from the settings (garp-stage4 S4): the dev sign-in is for the tests only.
     devLoginEnabled: config.devLoginEnabled,
     authRateLimit: AUTH_RATE_LIMIT,
     // The PC itself (loopback, no proxy, no other site in its browser) gets a larger per-email code window
     // (garp-stage4 RS1). These accounts never run hosted: config.ts allows them only in development or test.
-    isThisPc: (c) => fromThisPc(c, config.corsOrigins),
+    // Online there is no "this PC": every caller gets the normal per-email code window.
+    isThisPc: config.production ? () => false : (c) => fromThisPc(c, config.corsOrigins),
   });
 
   const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {

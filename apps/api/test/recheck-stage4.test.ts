@@ -228,7 +228,7 @@ describe('fromThisPc: only a loopback socket, sent to a loopback name, counts', 
 describe('RS1 through the app with the real check: a page on another site does not count as the PC', () => {
   it('server.ts gives the check the CORS list (the web app the API allows)', () => {
     const server = readFileSync(join(__dirname, '..', 'src', 'server.ts'), 'utf8');
-    expect(server).toContain('isThisPc: (c) => fromThisPc(c, config.corsOrigins)');
+    expect(server).toContain('isThisPc: config.production ? () => false : (c) => fromThisPc(c, config.corsOrigins)');
   });
 
   it("on a loopback socket, another site gets nothing and Nami's web app signs up", async () => {

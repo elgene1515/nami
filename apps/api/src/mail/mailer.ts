@@ -55,6 +55,17 @@ export class OutboxMailer implements Mailer {
   }
 }
 
+/** Online (production): made-up addresses get no email and no outbox file. */
+export class RefusingMailer implements Mailer {
+  deliveryFor(): Delivery {
+    return 'outbox';
+  }
+
+  send(): Promise<Delivery> {
+    return Promise.reject(new Error('made-up addresses get no email online'));
+  }
+}
+
 export interface SmtpSettings {
   host: string;
   port: number;
