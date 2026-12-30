@@ -372,15 +372,29 @@ nav.tabs a.on {
   padding: 0.75rem 0.9rem;
   box-shadow: var(--shadow);
 }
-.totals > div > .muted {
+/* A tile's small words; never a badge (2026-12-29: every badge is 0.78rem). A loan's page keeps its words one level in. */
+.totals > div > .muted:not(.badge),
+.loan-owed-text > .muted:not(.badge) {
   font-size: 0.8rem;
 }
-.totals.small {
+/* Transactions and All transactions (2026-12-28): the dates, the number found
+   and In / Out / Costs in their own box under the filters, on one line. On a
+   narrow screen it wraps with the dates first; an amount stays whole. */
+.totals-box {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  align-items: baseline;
+  gap: 0.35rem 1.1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.65rem 0.9rem;
+  box-shadow: var(--shadow);
   font-size: 0.92rem;
-  margin: 0.25rem 0 0.5rem;
+  margin: 0.5rem 0 var(--gap);
+}
+.totals-box > .total {
+  white-space: nowrap;
 }
 .money {
   font-variant-numeric: tabular-nums;
@@ -424,6 +438,15 @@ ul.rows {
 }
 .card.archived,
 .row.archived {
+  opacity: 0.6;
+}
+/* Loans (2026-12-29): an archived loan's row (the list and a person's page)
+   fades its name, count, dates and amount, but its badge keeps full colour.
+   Archived wallets, stashes and categories still fade as a whole. */
+.card.loan-card.archived {
+  opacity: 1;
+}
+.card.loan-card.archived > .card-main > :not(.badge) {
   opacity: 0.6;
 }
 .card-main {
@@ -511,10 +534,65 @@ button.row:hover {
   white-space: nowrap;
   flex-shrink: 0;
 }
-/* The Settled badge next to the loan tile: its own size, not a stretched grid cell. */
-.totals > .badge {
-  align-self: center;
-  justify-self: start;
+/* One badge rule on every Loans screen (2026-12-29): Settled keeps the plain
+   teal badge, Overdue is amber, Archived and "Archived, not counted" are grey. */
+.badge.overdue {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+/* "Archived, not counted" on a person's loan takes two lines on a narrow screen, so the rest keeps its room. */
+@media (max-width: 639px) {
+  .card-main > .badge.archived {
+    white-space: normal;
+    max-width: 8em;
+    text-align: center;
+  }
+}
+/* The Loans list and a person's page: a row, a side or a person whose loans are all archived says "Archived" in grey instead of an amount (2026-12-28); an archived loan's own badge is grey too (2026-12-29). */
+.badge.muted,
+.badge.archived {
+  background: var(--panel-2);
+  color: var(--muted);
+}
+/* Inside a tile (a person's "They still owe", and a loan's page on a narrow screen): its own size, on the left,
+   not stretched across the tile. */
+.totals > div > .badge {
+  align-self: flex-start;
+}
+/* A loan's page (2026-12-29): the status badge inside the "They still owe" / "I still owe" box. The words and
+   the amount stay stacked in .loan-owed-text. On a narrow screen (up to 639px) the badge sits on its own line
+   under the amount, on the left, at its own size (the rule above). From 640px on the box is a row: the words and
+   the amount on the left, the badge at the right end, halfway between the box's top and bottom. */
+.loan-owed-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.totals > .loan-owed {
+  gap: 0.35rem;
+}
+/* Never wider than the box: a long badge ("Archived, not counted") breaks onto two lines only when it does not
+   fit (a narrow phone with a very large text size, or the wrapped row below); otherwise one line, its own size.
+   Broken, its lines are centred, as a person's loan's badge is. */
+.totals > .loan-owed > .badge {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+@media (min-width: 640px) {
+  /* Wraps only if a very large text size leaves no room, so the badge never spills out of the box; a wrapped
+     badge sits as close under the words and amount as on a narrow screen (0.35rem rows, 0.75rem columns). */
+  .totals > .loan-owed {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
+  }
+  /* Outranks the narrow screen's flex-start above (three classes against two and a tag). */
+  .totals > .loan-owed > .badge {
+    align-self: center;
+  }
 }
 /* A long name with no spaces wraps inside its box instead of pushing it wider (narrow screens). */
 h1,
@@ -654,6 +732,36 @@ h1,
   color: var(--muted);
   font-size: 0.8rem;
   margin-top: 0.3rem;
+}
+/* A field shown but not typed in (2026-12-28: Amount while it shows the items' total). */
+input[readonly] {
+  background: var(--panel-2);
+}
+/* A transaction's item rows (2026-12-28): what it was for, its amount, and Remove. */
+fieldset.items {
+  border: 0;
+  padding: 0;
+  margin: 0.8rem 0;
+  min-width: 0;
+}
+fieldset.items > legend {
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 550;
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+}
+.item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+  gap: 0.5rem;
+  align-items: end;
+}
+.item-row > .field {
+  margin: 0.3rem 0;
+}
+.item-row > button {
+  margin-bottom: calc(0.3rem + 6px);
 }
 .segmented {
   display: flex;
@@ -1367,6 +1475,10 @@ details.fold.chart-card[open] > summary {
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 0.5rem;
 }
+/* "Clear filters" (2026-12-29): the last cell of the filter row, on one line. */
+.period-fields > .clear-filters {
+  white-space: nowrap;
+}
 
 /* Wallet number: masked, with an eye to show it. */
 .number {
@@ -1388,6 +1500,43 @@ button.eye {
 button.eye:hover {
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+/* Password and PIN boxes (2026-12-28): an eye inside the box, on the right,
+   shows or hides what was typed (PasswordInput in password.tsx). */
+.password-box {
+  position: relative;
+}
+.password-box > input {
+  padding-right: 2.75rem; /* the eye: 36px plus its 0.25rem from the edge */
+}
+.password-box > input.pin-input {
+  padding-left: 2.75rem; /* the PIN's digits stay centred */
+}
+/* Edge draws its own reveal eye in a password box: one eye is enough (self-check). */
+.password-box > input::-ms-reveal,
+.password-box > input::-ms-clear {
+  display: none;
+}
+button.password-eye {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  transform: translateY(-50%);
+  padding: 0;
+  min-height: 36px;
+  min-width: 36px;
+  border-radius: 8px;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+button.password-eye:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+button.password-eye:focus-visible {
+  outline-offset: 0;
 }
 
 /* ==== Stage 4 part B: accounts (sign in, sign up, codes, details, PIN) ======== */
@@ -1669,9 +1818,15 @@ details.fold.section-fold > summary h2 {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 .limits-head > h2 {
   margin: 0;
+}
+/* Room under "Add limit" (2026-12-28): the note keeps the gap above instead of
+   the chart cards' pull-up under a heading (.chart-card > p.muted). */
+.limits > .limits-head + p.muted {
+  margin-top: 0;
 }
 .limit {
   display: block;

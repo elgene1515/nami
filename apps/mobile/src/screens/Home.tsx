@@ -5,7 +5,7 @@
 // 2026-12-26: each part of "Where your money is" can be switched off to see
 // the money without it, and the top card's Have and Net worth follow (approved
 // 14:18; Owe and the other figures stay real; packages/shared/src/donut.ts).
-import { allocation, canForgetSwitches, donutView, flowRows, flowTotals, greeting, heroFigures, lastMonths, monthLabel, monthlyFlow, periodRange, todayLocal, type Allocation, type MonthFlow } from '@nami/shared';
+import { FOLD_IDS, allocation, canForgetSwitches, donutView, flowRows, flowTotals, greeting, heroFigures, lastMonths, monthLabel, monthlyFlow, periodRange, todayLocal, type Allocation, type MonthFlow } from '@nami/shared';
 import { sql } from 'drizzle-orm';
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
@@ -16,7 +16,7 @@ import { hiddenParts } from '../state/donutMemory';
 import { useNav } from '../state/nav';
 import { ChartCard, FlowColumns, ToggleDonut } from '../ui/charts';
 import { day, peso } from '../ui/format';
-import { Button, Card, Empty, Money, Notice, Row, Screen, T } from '../ui/kit';
+import { Button, Card, Empty, Money, Notice, Row, Screen, T, useFold } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 import { SyncBanner, syncLine } from './common';
 import { LimitsCard } from './Limits';
@@ -32,6 +32,12 @@ export function HomeScreen() {
   const nav = useNav();
   const { c } = useTheme();
   const { userId } = usePhone();
+  // A tap on a limit opens Activity with its Charts open, where the limits are (2026-12-28).
+  const [, setChartsOpen] = useFold(FOLD_IDS.transactionsCharts);
+  const openLimits = () => {
+    setChartsOpen(true);
+    nav.setTab('activity');
+  };
   const [refreshing, setRefreshing] = useState(false);
   // "Where your money is": the parts this user switched off (nothing is saved;
   // the line under What you owe and this month's figures keep reading data.alloc).
@@ -168,7 +174,7 @@ export function HomeScreen() {
             </T>
           </ChartCard>
 
-          <LimitsCard onOpen={() => nav.setTab('activity')} />
+          <LimitsCard onOpen={openLimits} />
 
           <ChartCard title="Income, expenses and costs" note="The last six months. Transfers between your own wallets are not counted; their costs are.">
             <FlowColumns months={data.perMonth} />

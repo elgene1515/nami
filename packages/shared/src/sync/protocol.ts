@@ -6,16 +6,20 @@ import { MUTATION_OPS } from './merge';
 /**
  * Bumped on every change to the synced tables (02-schema.md, section 8). 2 since
  * stage 4 (wallets.account_number); 3 since stage 5 (transactions.cost_minor and
- * the spending_limits table).
+ * the spending_limits table); 4 since the title and item rows of a transaction
+ * (transactions.title and transactions.items, 2026-12-28).
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 /**
- * Stage 5: the oldest app version the server serves, whatever MIN_SCHEMA_VERSION
- * says. An app below 3 would drop the cost of every transaction it pulls and
- * show wrong balances without a word, so it gets 426 upgrade_required ("Please
- * update the app") instead; its unsynced changes wait on the phone.
+ * The oldest app version the server serves, whatever MIN_SCHEMA_VERSION says
+ * (stage 5; raised to 4 on 2026-12-28). An app below 3 would drop the cost of
+ * every transaction it pulls; an app below 4 would drop the title and items,
+ * and its next edit of the amount would no longer match the items. Either way
+ * it gets 426 upgrade_required ("Please update the app") instead; its unsynced
+ * changes wait on the phone and go out after the update (apps/api/src/sync/push.ts,
+ * withAddedFieldDefaults).
  */
-export const OLDEST_SAFE_SCHEMA_VERSION = 3;
+export const OLDEST_SAFE_SCHEMA_VERSION = 4;
 export const MAX_BATCH = 100;
 export const DEFAULT_PULL_LIMIT = 500;
 export const MAX_PULL_LIMIT = 1000;

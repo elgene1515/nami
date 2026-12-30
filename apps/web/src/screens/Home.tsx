@@ -7,6 +7,7 @@
 // the money without it, and the hero's Have and Net worth follow (approved
 // 14:18; Owe and the other figures stay real; packages/shared/src/donut.ts).
 import {
+  FOLD_IDS,
   allocation,
   canForgetSwitches,
   donutView,
@@ -23,6 +24,7 @@ import {
 import { useEffect, useSyncExternalStore } from 'react';
 import { ChartCard, FlowColumns, ToggleDonut } from '../charts';
 import { useApp, useLoad } from '../context';
+import { useFold } from '../fold';
 import { hiddenParts } from '../lib/donutMemory';
 import { day, peso } from '../lib/format';
 import { Empty, Loading, Money, Notice, ScrollX } from '../ui';
@@ -39,6 +41,12 @@ function safely<T>(f: () => T): { value: T | null; tooLarge: boolean } {
 
 export function HomeScreen() {
   const { api, user } = useApp();
+  // A click on a limit opens Transactions with its Charts open, where the limits are (2026-12-28).
+  const [, setChartsOpen] = useFold(FOLD_IDS.transactionsCharts);
+  const openLimits = () => {
+    setChartsOpen(true);
+    window.location.hash = '#/transactions';
+  };
   const today = todayLocal();
   const month = today.slice(0, 7);
   const months = lastMonths(month, 6);
@@ -135,7 +143,7 @@ export function HomeScreen() {
               </p>
             </ChartCard>
 
-            <LimitsSection className="span-2" onOpen={() => (window.location.hash = '#/transactions')} />
+            <LimitsSection className="span-2" onOpen={openLimits} />
 
             <ChartCard title="Income, expenses and costs" note="The last six months. Transfers between your own wallets are not counted; their costs are.">
               {perMonth.value ? <FlowColumns months={perMonth.value} /> : null}

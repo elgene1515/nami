@@ -378,8 +378,11 @@ export interface SearchNames {
   category?: string;
 }
 
-/** Amounts as people type them: "1250.50", "1,250.50", "1250.5" and "1250" for whole pesos. */
-function amountTexts(minor: number): string[] {
+/**
+ * Amounts as people type them: "1250.50", "1,250.50", "1250.5" and "1250" for
+ * whole pesos (0 or more; the Loans search uses it too, 2026-12-28).
+ */
+export function amountTexts(minor: number): string[] {
   const whole = Math.floor(minor / 100);
   const cents = String(minor % 100).padStart(2, '0');
   const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -389,32 +392,57 @@ function amountTexts(minor: number): string[] {
   return out;
 }
 
-/** What a search looks at in a transaction (cost: stage 5). */
+/**
+ * A calendar date as people type it: "2026-12-22", "December 22, 2026",
+ * "Dec 22, 2026", and with the day zero-padded ("Dec 05, 2026"). Used by the
+ * Transactions and the Loans search.
+ */
+export function dateTexts(date: string): string[] {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const month = MONTHS[m - 1] ?? '';
+  return [
+    date,
+    `${month} ${d}, ${y}`,
+    `${month.slice(0, 3)} ${d}, ${y}`,
+    // Zero-padded days as people also type them: "Dec 05".
+    `${month} ${String(d).padStart(2, '0')}, ${y}`,
+    `${month.slice(0, 3)} ${String(d).padStart(2, '0')}, ${y}`,
+  ];
+}
+
+/** The words of a search: lower case, "₱" dropped, split on spaces (no words = everything matches). */
+export function searchWords(query: string): string[] {
+  return query
+    .toLowerCase()
+    .replace(/₱/g, '')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/** What a search looks at in a transaction (cost: stage 5; title and items: SCHEMA_VERSION 4). */
 export interface Searchable {
   kind: string;
   amount_minor: number;
   cost_minor?: number | null;
   occurred_on: string;
   note: string | null;
+  title?: string | null;
+  items?: ReadonlyArray<{ name: string; amount_minor: number }> | null;
 }
 
 /** Everything a search looks through for one transaction, in lower case. */
 export function searchText(t: Searchable, names: SearchNames = {}): string {
-  const [y, m, d] = t.occurred_on.split('-').map(Number) as [number, number, number];
-  const month = MONTHS[m - 1] ?? '';
   const kind = t.kind === 'income' ? 'income' : t.kind === 'expense' ? 'expense' : 'transfer';
   return [
+    t.title ?? '',
     t.note ?? '',
+    // The items: each one's name, and its amount in the same formats as the amount's.
+    ...(t.items ?? []).flatMap((i) => [i.name, ...amountTexts(i.amount_minor)]),
     names.category ?? '',
     names.wallet ?? '',
     names.toWallet ?? '',
     kind,
-    t.occurred_on,
-    `${month} ${d}, ${y}`,
-    `${month.slice(0, 3)} ${d}, ${y}`,
-    // Zero-padded days as people also type them: "Dec 05".
-    `${month} ${String(d).padStart(2, '0')}, ${y}`,
-    `${month.slice(0, 3)} ${String(d).padStart(2, '0')}, ${y}`,
+    ...dateTexts(t.occurred_on),
     ...amountTexts(t.amount_minor),
     // Stage 5: a cost is found by its amount, or by the words "cost" and "fee".
     ...((t.cost_minor ?? 0) > 0 ? ['cost fee', ...amountTexts(t.cost_minor as number)] : []),
@@ -425,20 +453,17 @@ export function searchText(t: Searchable, names: SearchNames = {}): string {
 
 /**
  * Whether a transaction matches what was typed: every word must appear in its
- * note, category, wallet(s), type, date ("2026-12-22", "December 22, 2026",
- * "Dec"), amount ("1,250.50", "1250.5", "₱250") or cost ("15.00", or the
- * words "cost" and "fee" for any transaction with a cost). Empty text matches all.
+ * title, note, item names, category, wallet(s), type, date ("2026-12-22",
+ * "December 22, 2026", "Dec"), amount ("1,250.50", "1250.5", "₱250"), an
+ * item's amount (the same formats) or cost ("15.00", or the words "cost" and
+ * "fee" for any transaction with a cost). Empty text matches all.
  */
 export function matchesSearch(
   t: Searchable,
   query: string,
   names: SearchNames = {},
 ): boolean {
-  const words = query
-    .toLowerCase()
-    .replace(/₱/g, '')
-    .split(/\s+/)
-    .filter(Boolean);
+  const words = searchWords(query);
   if (!words.length) return true;
   const hay = searchText(t, names);
   return words.every((w) => hay.includes(w));

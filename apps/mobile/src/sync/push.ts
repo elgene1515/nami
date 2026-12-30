@@ -8,6 +8,7 @@ import {
   buildCreate,
   isEntity,
   newId,
+  withGroupFields,
   type Entity,
   type MutationBody,
   type PushResult,
@@ -39,9 +40,45 @@ function linksOf(db: Q, e: OutboxEntry): string[] {
 }
 
 /**
+ * The most one push may carry, in bytes of JSON: half the server's 1 MiB
+ * request limit (apps/api/src/app.ts), leaving room for the envelope. A
+ * transaction with 50 long item names is 16 KB of JSON or more, and up to
+ * about 80 KB at worst (control characters are escaped to 6 bytes each, and
+ * an update carries the items twice, in set and in expect), so 100 such
+ * changes would not fit in one request, and a refused request is sent again
+ * as it was, so sync would stop there (Garp's early check, F2).
+ */
+export const PUSH_BYTE_BUDGET = 512 * 1024;
+
+/** A placeholder time of the real length, for sizing a delete that has none yet. */
+const SIZE_NOW = '2000-01-01T00:00:00.000Z';
+
+/** UTF-8 length of a string: what the request body really weighs. */
+function utf8Bytes(s: string): number {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+      n += 4; // a surrogate pair is one 4-byte character
+      i++;
+    } else n += 3;
+  }
+  return n;
+}
+
+/** The JSON size of what an entry will send: its frozen body, or the one it would build now (plus a comma). */
+function sizeOf(db: Q, e: OutboxEntry): number {
+  const body = (e.sent_body as MutationBody | null) ?? bodyOf(db, e, SIZE_NOW);
+  return body ? utf8Bytes(JSON.stringify(body)) + 1 : 0;
+}
+
+/**
  * Step 2: the oldest entry of each row, at most one per row, in seq order, up
- * to 100. Entries deferred earlier in this run are skipped (and so is the rest
- * of their row).
+ * to 100 and up to `budget` bytes of JSON (PUSH_BYTE_BUDGET; the first change
+ * always goes, whatever its size). Entries deferred earlier in this run are
+ * skipped (and so is the rest of their row).
  * - A change that links to a new row whose create is queued later (an edit
  *   folded into an older entry, or an unsent create that now points at a newer
  *   wallet or category) takes that create into the batch first, so the server
@@ -51,13 +88,14 @@ function linksOf(db: Q, e: OutboxEntry): string[] {
  *   not overtake the delete of an entry whose create is still unconfirmed, or
  *   the server answers has_children). The next batch goes on from there.
  */
-export function buildBatch(db: Q, skip: ReadonlySet<string>): OutboxEntry[] {
+export function buildBatch(db: Q, skip: ReadonlySet<string>, budget: number = PUSH_BYTE_BUDGET): OutboxEntry[] {
   const all = db.select().from(outbox).orderBy(asc(outbox.seq)).all();
   const oldest = new Map<string, OutboxEntry>();
   for (const e of all) if (!oldest.has(e.row_id)) oldest.set(e.row_id, e);
   const seen = new Set<string>();
   const taken = new Set<string>();
   const out: OutboxEntry[] = [];
+  let bytes = 0;
 
   /** `e`, after the queued creates of the new rows it links to (and theirs). */
   const withParents = (e: OutboxEntry, chain: OutboxEntry[], visiting: Set<string>): void => {
@@ -82,6 +120,9 @@ export function buildBatch(db: Q, skip: ReadonlySet<string>): OutboxEntry[] {
     const chain: OutboxEntry[] = [];
     withParents(e, chain, new Set());
     if (out.length + chain.length > MAX_BATCH) break;
+    const chainBytes = chain.reduce((n, c) => n + sizeOf(db, c), 0);
+    if (out.length > 0 && bytes + chainBytes > budget) break; // the next batch goes on from here
+    bytes += chainBytes;
     for (const c of chain) {
       seen.add(c.row_id);
       taken.add(c.row_id);
@@ -103,7 +144,8 @@ function bodyOf(db: Q, e: OutboxEntry, now: string): MutationBody | null {
     return { ...base, op: 'delete', set: { deleted_at: at, updated_at: at } };
   }
   const set: Record<string, unknown> = { updated_at: row.updated_at };
-  for (const f of e.fields) set[f] = row[f] ?? null;
+  // A group goes out whole (FIELD_GROUPS), also from an entry queued before the groups existed.
+  for (const f of withGroupFields(e.entity, e.fields)) set[f] = row[f] ?? null;
   return { ...base, op: 'update', set };
 }
 
@@ -142,7 +184,7 @@ function valuesOf(e: OutboxEntry, entity: Entity, local: Record<string, unknown>
     for (const [k, v] of Object.entries(sent.set)) if (!META.has(k)) out[k] = v;
     return out;
   }
-  const fields = e.op === 'create' ? DATA_FIELDS[entity] : e.fields;
+  const fields = e.op === 'create' ? DATA_FIELDS[entity] : withGroupFields(entity, e.fields);
   for (const f of fields) out[f] = local?.[f] ?? null;
   return out;
 }

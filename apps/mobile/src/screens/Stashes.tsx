@@ -205,7 +205,7 @@ function StashSheet({ stash: shown, onClose }: { stash: LocalRow | null; onClose
       <Gap />
       <Actions>
         <Button title="Save" onPress={save} />
-        {stash ? <Button title={stash.archived_at ? 'Unarchive' : 'Archive'} kind="secondary" onPress={archive} /> : null}
+        {stash ? <Button title={stash.archived_at ? 'Bring back' : 'Archive'} kind="secondary" onPress={archive} /> : null}
         {stash ? <Button title="Delete" kind="danger" onPress={remove} /> : null}
       </Actions>
     </Sheet>

@@ -2,26 +2,23 @@
 // (2026-12-26), so "View all transactions" opens the All transactions page
 // with the same choice, and "Back to Transactions" brings the choice back:
 // #/transactions/all?mode=month&month=2026-12&wallet=<id>&type=cost&q=gcash
-import type { Period, PeriodMode } from '@nami/shared';
+// The filters and their start live in the shared code since 2026-12-29
+// (packages/shared/src/filters.ts), so the phone has the same ones.
+import { defaultTransactionFilters, type Period, type PeriodMode, type TransactionFilters, type TransactionTypeFilter } from '@nami/shared';
 
 /** The type filter: a kind, or (stage 5) every entry with a cost. */
-export type TypeFilter = '' | 'expense' | 'income' | 'transfer' | 'cost';
+export type TypeFilter = TransactionTypeFilter;
 
-export interface HistoryFilters {
-  walletId: string;
-  kind: TypeFilter;
-  period: Period;
-  query: string;
-}
+export type HistoryFilters = TransactionFilters;
 
 const MODES: readonly PeriodMode[] = ['all', 'year', 'month', 'day', 'range'];
 const TYPES: readonly TypeFilter[] = ['expense', 'income', 'transfer', 'cost'];
 /** A wallet id as the API takes it (a lowercase UUID); anything else from an address means all wallets. */
 const WALLET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** This month, every wallet and type, no search (the Transactions tab's start). */
+/** This month, every wallet and type, no search (the Transactions tab's start; defaultTransactionFilters). */
 export function defaultFilters(today: string): HistoryFilters {
-  return { walletId: '', kind: '', period: { mode: 'month', month: today.slice(0, 7), year: today.slice(0, 4), day: today }, query: '' };
+  return defaultTransactionFilters(today);
 }
 
 /** The filters from a page address; anything missing or not understood keeps the default. */

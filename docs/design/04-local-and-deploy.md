@@ -58,7 +58,7 @@ DEV_JWT_SECRET=                # any long random text; local only
 SUPABASE_URL=                  # used when AUTH_MODE=supabase
 SUPABASE_JWT_AUDIENCE=authenticated
 CORS_ORIGINS=http://localhost:5173
-MIN_SCHEMA_VERSION=1
+MIN_SCHEMA_VERSION=1           # apps below 4 are refused anyway (OLDEST_SAFE_SCHEMA_VERSION, since 2026-12-28)
 ```
 
 `apps/mobile/.env.example`
@@ -333,6 +333,6 @@ Steps for the first preview APK (later):
 | Row-level security enabled on every table; no policies unless planned | The anon key is public |
 | No secret in `EXPO_PUBLIC_*` or `VITE_*` | Those values are readable by anyone |
 | Signing key backed up; package name final | Otherwise updates need an uninstall and local data is lost |
-| `MIN_SCHEMA_VERSION` set to the oldest app version still in use | Old phones keep syncing, too-old ones get a clear "update the app" |
+| `MIN_SCHEMA_VERSION` set to the oldest app version still in use (the server never goes below `OLDEST_SAFE_SCHEMA_VERSION`, 4 since 2026-12-28, whatever this says) | Old phones keep syncing, too-old ones get a clear "update the app" |
 | A database backup plan on Supabase (the free plan's backups, to verify) | It is the user's money history |
 | The v1 accounts (`AUTH_MODE=dev`, which `config.ts` allows only with `NODE_ENV` development or test) are not what goes online: the hosted API signs in with Supabase. If they ever run behind a proxy, leave `isThisPc` out in `apps/api/src/server.ts` | Behind a proxy on the same machine every caller would look like the PC and get its larger per-email code limit (re-check RS1); without `isThisPc` nobody does, and the 429 answers stop pointing to a PC nobody can reach |

@@ -77,7 +77,7 @@ Nami/
 ├─ tsconfig.base.json      TypeScript settings every package extends
 ├─ .gitignore              node_modules, .env*, apps/api/.data/, dist/, android/, ios/
 ├─ .editorconfig           same line endings and indentation everywhere
-├─ docs/                   these design documents
+├─ docs/design/            these design documents
 │
 ├─ apps/
 │  ├─ mobile/              Expo (React Native) app, Android first

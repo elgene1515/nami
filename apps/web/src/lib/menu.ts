@@ -19,7 +19,7 @@ export const TABS: readonly MenuLink[] = [
   { href: '#/wallets', label: 'Wallets', icon: 'wallet', match: ['wallets'] },
   { href: '#/transactions', label: 'Transactions', icon: 'list', match: ['transactions', 'transactionsAll'] },
   { href: '#/stashes', label: 'Stashes', icon: 'stash', match: ['stashes', 'stash'] },
-  { href: '#/loans', label: 'Loans', icon: 'loan', match: ['loans', 'loan'] },
+  { href: '#/loans', label: 'Loans', icon: 'loan', match: ['loans', 'loan', 'loanPerson'] },
   { href: '#/categories', label: 'Categories', icon: 'tag', match: ['categories'] },
 ];
 

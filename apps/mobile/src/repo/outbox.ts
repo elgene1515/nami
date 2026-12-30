@@ -1,7 +1,7 @@
 // Saving on the phone (03-sync.md, section 3). Screens never write tables
 // directly: every save goes through here, which writes the row and its outbox
 // entry in one SQLite transaction, so a crash can never leave one without the other.
-import { CHILDREN, CREATE_DEFAULTS, DATA_FIELDS, REFERENCES, mFields, newId, sameValue, validateRow, type Entity } from '@nami/shared';
+import { CHILDREN, CREATE_DEFAULTS, DATA_FIELDS, FIELD_GROUPS, REFERENCES, mFields, newId, sameValue, validateRow, withGroupFields, type Entity } from '@nami/shared';
 import { eq, sql } from 'drizzle-orm';
 import { deleteRowForGood, getRow, insertRow, listRows, updateRow, wireOf } from '../db/rows';
 import { outbox, sync_conflicts } from '../db/schema';
@@ -86,20 +86,42 @@ export function liveChildren(db: Q, entity: Entity, id: string): number {
 /**
  * Records an update of `changed` fields in the outbox (section 3, "Update").
  * `before` gives the expected values (what the phone saw before this edit).
+ * The entry also covers the rest of a changed field's group (FIELD_GROUPS,
+ * like the shared buildUpdate): an amount change sends and expects the items
+ * too, so a change of them elsewhere is an edit_edit conflict whose "mine"
+ * holds the whole pair, and "Keep mine" can save it again (Garp's F1).
  */
 function recordUpdate(db: Q, entity: Entity, before: Values & { id: string }, changed: string[], now: string): void {
   // A create held by an open conflict (rejected) sends the whole row when it is tried again.
   if (heldCreate(db, before.id)) return;
+  const expected = withGroupFields(entity, changed);
   const last = newest(db, before.id);
   if (last && last.attempts === 0 && last.op === 'create') return; // the create sends the row as it is at send time
   if (last && last.attempts === 0 && last.op === 'update') {
+    // An entry queued before the groups existed may lack a partner: it is added here, with its expectation.
+    const fields = withGroupFields(entity, [...new Set([...last.fields, ...expected])]);
     const expect: Values = { ...(last.expect ?? {}) };
-    for (const f of changed) if (!Object.prototype.hasOwnProperty.call(expect, f)) expect[f] = before[f] ?? null;
-    const fields = [...new Set([...last.fields, ...changed])];
+    for (const f of fields) if (!Object.prototype.hasOwnProperty.call(expect, f)) expect[f] = before[f] ?? null;
     db.update(outbox).set({ fields, expect }).where(eq(outbox.seq, last.seq)).run();
     return;
   }
-  addEntry(db, { entity, row_id: before.id, op: 'update', fields: changed, expect: pick(before, changed) }, now);
+  addEntry(db, { entity, row_id: before.id, op: 'update', fields: expected, expect: pick(before, expected) }, now);
+}
+
+/**
+ * The fields to save when `changed` touches a group (FIELD_GROUPS): the other
+ * fields of the group as the form shows them, where they differ from the row
+ * now. So the amount and the items saved and sent are always the form's pair,
+ * even after a pull changed one of them meanwhile (the server then answers
+ * edit_edit), and the phone never refuses a save the user cannot explain.
+ */
+function withGroupPartners(entity: Entity, changed: string[], patch: Values, current: Values): void {
+  for (const group of FIELD_GROUPS[entity] ?? []) {
+    if (!group.some((f) => changed.includes(f))) continue;
+    for (const f of group) {
+      if (!changed.includes(f) && Object.prototype.hasOwnProperty.call(patch, f) && !sameValue(f, current[f], patch[f])) changed.push(f);
+    }
+  }
 }
 
 /** Adds a row (section 3, "Create"). `values` are the data fields; id, user and times are filled in. */
@@ -152,6 +174,7 @@ export function updateLocal(db: Q, entity: Entity, id: string, patch: Values, no
         if (!changed.includes(f) && Object.prototype.hasOwnProperty.call(patch, f) && !sameValue(f, current[f], patch[f])) changed.push(f);
       }
     }
+    withGroupPartners(entity, changed, patch, current);
     const row = checked(entity, { ...current, ...pick(patch, changed), updated_at: now });
     refuseHeldParent(tx, entity, row, changed);
     updateRow(tx, entity, id, { ...pick(row, changed), updated_at: now });

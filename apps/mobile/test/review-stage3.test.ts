@@ -68,7 +68,8 @@ describe('M1: an edit sheet opened before a sync', () => {
     await b.sync();
     await a.sync();
     updateLocal(a.db, 'transactions', t, sheetValues(opened, { amount: '120.00' }), now(), opened);
-    expect(a.outbox()[0]).toMatchObject({ fields: ['amount_minor'], expect: { amount_minor: 10000 } });
+    // 2026-12-28: the amount's group (the items, none here) goes out with it.
+    expect(a.outbox()[0]).toMatchObject({ fields: ['amount_minor', 'items'], expect: { amount_minor: 10000, items: null } });
     await a.sync();
     const [c] = a.conflicts();
     expect(c).toMatchObject({ reason: 'edit_edit', fields: ['amount_minor'], mine: { amount_minor: 12000 }, theirs: { amount_minor: 13000 } });

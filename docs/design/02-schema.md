@@ -22,7 +22,7 @@ coding (see `01-structure.md`, section 5).
 | **Timestamps** | `created_at`, `updated_at`, `deleted_at`, `archived_at`: phone `TEXT` ISO-8601 UTC (`2026-12-22T05:11:00.123Z`), server `timestamptz`. The API always sends them in that ISO form. | These come from the device clock and are **display only**. Nothing in sync depends on them. |
 | **Fixed lists** | `kind`, `direction` and similar: `TEXT` plus a `CHECK` on both sides. | A PostgreSQL enum type needs an `ALTER TYPE` migration for every new value; text plus check is easy to change and identical on SQLite. |
 | **Soft delete** | Deleting sets `deleted_at`. Synced rows are never removed. (One exception: a row created on the phone and deleted before it ever left the phone is simply removed there.) | Other devices must learn about deletes; a removed row cannot tell them. |
-| **Archive vs delete** | Wallets, categories, stashes and loans that already have entries are **archived** (`archived_at`), not deleted. Delete is offered only for empty ones and for mistakes. **Categories** (the user's request, 2026-12-22) can also be deleted when in use: the web first moves their transactions to another category of the same kind or to no category, then deletes the category (03-sync section 12). | Archiving hides without changing any total. Moving changes no amount, so no total changes either. |
+| **Archive vs delete** | Wallets, categories, stashes and loans that already have entries are **archived** (`archived_at`), not deleted. Delete is offered only for empty ones and for mistakes. **Categories** (the user's request, 2026-12-22) can also be deleted when in use: the web first moves their transactions to another category of the same kind or to no category, then deletes the category (03-sync section 12). | Archiving hides without changing any total. (Since 2026-12-28: archived loans are left out of the Loans totals, the user's decision.) Moving changes no amount, so no total changes either. |
 | **Owner** | Every synced row has `user_id`. The API sets the rules: a device can only write rows of the signed-in user. | Ready for several users and for Supabase row-level security. |
 | **Wire names** | The sync contract (JSON) uses the column names (`amount_minor`, `wallet_id`). Drizzle properties are camelCase in code. | The same JSON maps straight onto both databases. |
 
@@ -333,6 +333,8 @@ the conflict rule. A transfer fee is recorded as a separate expense.
 | `amount_minor` | INTEGER | bigint | M | 1 or more |
 | `occurred_on` | TEXT | date | M | the day it happened |
 | `note` | TEXT | text | M | optional, up to 1,000 characters |
+| `title` | TEXT | text | M | since 2026-12-28 (section 4.10): optional, 1 to 100 characters; expense and income only |
+| `items` | TEXT (JSON) | jsonb | M | since 2026-12-28 (section 4.10): optional, 1 to 50 rows, each a name and an amount; the amount is then exactly their total; expense and income only |
 
 ```ts
 // phone
@@ -515,7 +517,7 @@ export const stashMovements = pgTable('stash_movements', {
 | `started_on` | TEXT | date | M | |
 | `due_on` | TEXT | date | M | optional |
 | `terms_note` | TEXT | text | M | optional, free text ("5% a month, pay every 15th") |
-| `archived_at` | TEXT | timestamptz | D | hide settled loans |
+| `archived_at` | TEXT | timestamptz | D | hide settled loans; since 2026-12-28 left out of the Loans totals |
 
 Whether a loan is settled is **not stored**: it is "outstanding is zero or
 less" (section 6). Interest and penalties are entries (assumption A4).
@@ -684,6 +686,41 @@ security on the server, the same sequence trigger as the others).
   deletes them with "No category". A limit whose category was deleted on
   another device shows "Deleted category"; an archived one shows
   "(archived)".
+
+### 4.10 Title and item rows (2026-12-28): `transactions.title` and `transactions.items`
+
+**Server migration `0007_title_items`, phone migration `0003_title_items`;
+`SCHEMA_VERSION` 4.** Two new columns, both nullable. Rows from before keep
+null in both, so existing entries stay as they are.
+
+| Column | Phone | Server | Class | Rule |
+|---|---|---|---|---|
+| `title` | TEXT | text | M | optional; trimmed, 1 to 100 characters (`TITLE_MAX`); null = none |
+| `items` | TEXT (JSON text) | jsonb | M | optional; a list of 1 to 50 rows (`MAX_ITEMS`), each `{ name, amount_minor }`: the name trimmed, 1 to 100 characters (`ITEM_NAME_MAX`), the amount 1 or more; null = none |
+
+- Expense and income only: a transfer has no title and no items (server
+  check `tx_detail_chk`, and the shared row schema). Picking Transfer in a
+  form clears both.
+- With items, `amount_minor` is exactly their total (`itemsMatchAmount` in
+  the shared row schema): the forms fill Amount from the items, and it
+  cannot be typed. Without items, the amount is typed as before.
+  `cost_minor` stays separate and is never part of the items.
+- Server checks `tx_title_chk` (1 to 100 characters) and `tx_items_chk` (a
+  JSON list of 1 to 50 rows). The phone adds the two columns without a
+  CHECK, as for `cost_minor` above. The shared row schema checks the rest
+  on both sides (every save on the phone, every row the server accepts):
+  the item names and amounts, the total, and the transfer rule. So the
+  server refuses items that do not add up to the amount, and a title or
+  items on a transfer.
+- The items live on the transaction row itself, not in a table of their
+  own, so they always sync together with its amount. In a sync clash the
+  amount and the items are one group (`FIELD_GROUPS`, `03-sync.md`
+  section 9): one device's items never end up with the other device's
+  amount.
+- Balances, totals, charts and limits still count `amount_minor` and
+  `cost_minor` only; the items add nothing on top.
+- `SCHEMA_VERSION` and `OLDEST_SAFE_SCHEMA_VERSION` are both 4 (section 8,
+  rule 5).
 
 ---
 
@@ -1042,3 +1079,6 @@ Rules for changing a synced table later (old app versions keep working):
    would show wrong balances without any sign. For such a change the floor
    `OLDEST_SAFE_SCHEMA_VERSION` goes up with `SCHEMA_VERSION` (both 3 since
    stage 5), and older apps get `upgrade_required` ("update the app").
+   (Since 2026-12-28 both are 4, for `transactions.title` and `items`: an
+   app that drops them would, on its next edit of the amount, leave an
+   amount that no longer matches the items. Section 4.10.)

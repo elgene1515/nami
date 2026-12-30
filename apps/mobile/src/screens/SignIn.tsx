@@ -254,10 +254,12 @@ function SignIn({ api, start, go }: { api: ApiFor; start?: string; go: Go }) {
           setSecret('');
         }}
       />
+      {/* The keys make each box a new one, so switching starts hidden again (the eye in Field). */}
       {mode === 'password' ? (
-        <Field label="Password" value={secret} onChangeText={setSecret} secure autoCapitalize="none" autoComplete="current-password" />
+        <Field key="password" label="Password" value={secret} onChangeText={setSecret} secure autoCapitalize="none" autoComplete="current-password" />
       ) : (
         <Field
+          key="pin"
           label="PIN"
           value={secret}
           onChangeText={(v) => setSecret(v.replace(/\D/g, ''))}

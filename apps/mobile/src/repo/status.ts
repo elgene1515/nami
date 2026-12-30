@@ -1,5 +1,5 @@
 // Outbox entries, open conflicts and the sync_status they give a row.
-import { DATA_FIELDS, type Entity } from '@nami/shared';
+import { DATA_FIELDS, withGroupFields, type Entity } from '@nami/shared';
 import { asc, eq, isNull } from 'drizzle-orm';
 import { updateRow } from '../db/rows';
 import { outbox, sync_conflicts } from '../db/schema';
@@ -16,12 +16,15 @@ export function entriesOf(db: Q, rowId: string): OutboxEntry[] {
 /**
  * The fields of a row this phone still has to send (a create counts as every
  * field). While anything is pending, updated_at is kept too: it is the time of
- * the newest local edit, which the server gets with that edit.
+ * the newest local edit, which the server gets with that edit. A pending field
+ * keeps the rest of its group too (FIELD_GROUPS: a transaction's amount and
+ * items), also for an entry an older app version queued with the amount only,
+ * so a pull never puts the server's items next to this phone's amount.
  */
 export function pendingFields(db: Q, entity: Entity, rowId: string): Set<string> {
   const out = new Set<string>();
   for (const e of entriesOf(db, rowId)) {
-    for (const f of e.op === 'create' ? DATA_FIELDS[entity] : e.fields) out.add(f);
+    for (const f of withGroupFields(entity, e.op === 'create' ? DATA_FIELDS[entity] : e.fields)) out.add(f);
     out.add('updated_at');
   }
   return out;

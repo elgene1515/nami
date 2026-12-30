@@ -2,7 +2,7 @@
 // confirm the email with a 6-digit code, sign in with a password or a PIN,
 // reset a forgotten password with a code, and keep personal details.
 //
-// Rules (docs/02-schema.md, app_users and auth_codes):
+// Rules (docs/design/02-schema.md, app_users and auth_codes):
 // - Passwords, PINs and codes are stored only as scrypt hashes (passwords.ts).
 // - Codes work for 15 minutes and 5 tries; a new one at most once a minute.
 // - Wrong codes also count per email and purpose across every code sent: 10

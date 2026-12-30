@@ -103,6 +103,16 @@ export const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 /**
+ * The words of the eye button in a password or PIN box (2026-12-28, both
+ * apps): "Show password" / "Hide password", or "Show PIN" / "Hide PIN". A
+ * hidden box with a number keyboard (web inputMode "numeric", phone
+ * "number-pad") holds a PIN.
+ */
+export function passwordEyeLabel(shown: boolean, pin: boolean): string {
+  return `${shown ? 'Hide' : 'Show'} ${pin ? 'PIN' : 'password'}`;
+}
+
+/**
  * The theme a screen shows (stage 4 polish): the sign-in screens always
  * follow the device's setting; the user's own choice applies once signed in.
  */

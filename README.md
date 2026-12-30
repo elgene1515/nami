@@ -2,8 +2,8 @@
 
 A practice personal-finance app: wallets, income and expenses, transfers,
 savings stashes and loans (lent and borrowed). Works offline on the phone and
-syncs with a small server. Design: `docs/01-structure.md` to
-`docs/04-local-and-deploy.md`. Progress: `docs/progress.md`.
+syncs with a small server. Design: `docs/design/01-structure.md` to
+`docs/design/04-local-and-deploy.md`. Progress: `docs/progress/progress.md`.
 
 | Part | Folder | State |
 |---|---|---|
@@ -19,6 +19,7 @@ syncs with a small server. Design: `docs/01-structure.md` to
 | History by day: day groups that fold, the latest 20 and "View all transactions", the All transactions page (web and phone) | all | built 2026-12-26 (see "History by day" in the Final look checklist) |
 | Home, "Where your money is": switch parts off to see the money without them (web and phone) | all | built 2026-12-26 (see "Where your money is: switch parts off" in the Final look checklist) |
 | Narrow screens: Home's chart and Recent activity, and History's days, scroll sideways inside their card (web) | all | built 2026-12-26 (see "Narrow screens" in the Final look checklist) |
+| Loans search, filters and person pages; the Transactions totals box and the limits inside Charts; transaction titles and item rows; the eye on password and PIN boxes; one badge rule on Loans, "Clear filters", the phone's Wallet and Type filters; APK 0.6.0 (web and phone) | all | built 2026-12-28 and 2026-12-29 (see "Loans, Transactions and the eye checklist") |
 
 Not in v1: Supabase, more than one currency (pesos only), split
 transactions, sync while the app is closed.
@@ -47,7 +48,8 @@ The project's `.npmrc` keeps installs careful:
   when you add packages later.
 - `registry=https://registry.npmjs.org/`: always over https.
 
-The safety check of the installed packages is in `docs/security-check.md`.
+The safety check of the installed packages is in
+`docs/security/security-check.md`.
 
 ## Start the API
 
@@ -63,6 +65,11 @@ Nami API on http://127.0.0.1:8787  (data: ...\Nami\apps\api\.data\pglite)
 
 - First start: creates the data folder `apps/api/.data/pglite` and sets up
   the tables (migrations run automatically at every start).
+- After an update that changes the database (the 2026-12-28 update does:
+  migration `0007_title_items`, for the transaction titles and items):
+  before its first start, stop the API and copy the folder
+  `apps/api/.data` somewhere safe, outside the Nami folder. The update runs
+  by itself on that start. Existing entries stay as they are.
 - Stop: `Ctrl+C` in that window.
 - Start over with an empty database: stop the API, delete the folder
   `apps/api/.data`, start again (the server gets a new `dataset_id`).
@@ -87,7 +94,7 @@ in it. The main ones:
 Open http://127.0.0.1:8787/health in a browser. Expected:
 
 ```json
-{"ok":true,"dataset_id":"<a UUID>","schema_version":3,"min_schema_version":3,"dev_login_code_required":false}
+{"ok":true,"dataset_id":"<a UUID>","schema_version":4,"min_schema_version":4,"dev_login_code_required":false}
 ```
 
 Or in PowerShell: `Invoke-RestMethod http://127.0.0.1:8787/health`
@@ -111,7 +118,7 @@ $now = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
 $body = @{
   device_id = [guid]::NewGuid().ToString()
   platform = 'web'
-  schema_version = 3
+  schema_version = 4
   mutations = @(@{
     mutation_id = [guid]::NewGuid().ToString()
     entity = 'wallets'; op = 'create'; id = [guid]::NewGuid().ToString()
@@ -166,15 +173,23 @@ The result is in `apps/web/dist` (ignored by `.gitignore`).
 
 | Screen | What you can do |
 |---|---|
-| Home (stage 4, the start page) | Net worth (what you have minus what you owe); a donut of where your money is (free money per wallet, in stashes, lent out; at most 6 slices, the rest as "Other"), each slice with its name, amount and share; what you owe (wallets below zero such as credit cards, and borrowed money still owed), listed apart, never as slices; income and expenses of the last six months (chart and table); recent activity. Stage 5: "Hi, <first name>!" as the title (else the username, else the part of the email before the @); costs in the month figures and the chart; the spending limits as bars (read only, a click opens Transactions; nothing shown when there are none) |
+| Home (stage 4, the start page) | Net worth (what you have minus what you owe); a donut of where your money is (free money per wallet, in stashes, lent out; at most 6 slices, the rest as "Other"), each slice with its name, amount and share; what you owe (wallets below zero such as credit cards, and borrowed money still owed), listed apart, never as slices; income and expenses of the last six months (chart and table); recent activity. Stage 5: "Hi, <first name>!" as the title (else the username, else the part of the email before the @); costs in the month figures and the chart; the spending limits as bars (read only, a click opens Transactions with Charts open, where the limits are; nothing shown when there are none) |
 | Wallets | Add, edit, archive and bring back wallets. Each shows its balance, how much is in stashes, and what is available. Total at the top. Stage 4: charts by wallet and by type; bank, e-wallet and credit card wallets can keep their account or card number, shown as •••• and the last 4 until you press the eye. Stage 5: two parts that fold by their titles, "Your wallets" and "Charts" (By wallet and By type together, like the Charts part of Transactions) |
-| Transactions | Add, edit and delete expenses, income and transfers. Stage 4: dates by year, month, day or a range (from, to, or both); search over the note, amount ("1,250.50", "1250"), date ("Dec 22", "2026-12-22"), category and wallet; filter by wallet and type; totals in and out of what is shown; charts of income and expenses (six months up to the period's end) and the top expense categories of the period. Stage 5: an optional Cost (a fee) after the Amount on every kind; a "With a cost" type filter; totals In, Out and Costs; the spending limits (add, edit, delete); "Charts" and "History" fold by their titles; History shows 50 entries a page with Prev, Next and "Page x of y", while the search, filters, totals and charts always cover every match |
+| Transactions | Add, edit and delete expenses, income and transfers. Stage 4: dates by year, month, day or a range (from, to, or both); search over the note, amount ("1,250.50", "1250"), date ("Dec 22", "2026-12-22"), category and wallet (since 2026-12-28 also the title, the item names and the item amounts); filter by wallet and type; totals in and out of what is shown; charts of income and expenses (six months up to the period's end) and the top expense categories of the period. Stage 5: an optional Cost (a fee) after the Amount on every kind; a "With a cost" type filter; totals In, Out and Costs; the spending limits (add, edit, delete); "Charts" and "History" fold by their titles; History shows 50 entries a page with Prev, Next and "Page x of y", while the search, filters, totals and charts always cover every match. Since 2026-12-26: History groups the entries by day and shows the latest 20; with more matches, "View all transactions (N)" opens the All transactions page with the same filters, and the pages of 50 with Prev, Next and "Page x of y" are there (see "History by day (2026-12-26)"). Since 2026-12-28: the dates, "N found" (while searching), In, Out and Costs sit on one line in their own box under the filters, here and on All transactions; the spending limits are the first card inside Charts (add, edit and delete them there), with a note that each limit counts its own period, not the filters; an expense or income can have a Title (optional, up to 100 characters; the box shows "Camping Adventure" as an example) and item rows (optional, up to 50, each a name of up to 100 characters and an amount above 0, no minus sign): with items, Amount is their exact total, fills itself and cannot be typed, while the Cost stays separate; without items you type the amount as before; a transfer has neither, and picking Transfer clears them; a row shows the title on top (else the category, else "Expense" or "Income") and below it the wallet, the category (when the title is on top), "N items", the cost and the note. Since 2026-12-29: "Clear filters" at the end of the filter row, here and on All transactions, shows only while a filter differs from the start and puts back this month, All wallets, All types and no search (then the cursor is in the search box); the dates in the totals box and in the "Top spending" note show only while the chosen dates can be used, so a wrong range or a missing month, year or day shows no dates there (never "All time") |
 | Stashes | Add a stash (target and date optional). Set money aside from a wallet or take it out; progress bar; where the money is held; history. Stage 4: each stash's share, and progress to all targets together. Stage 5: delete a stash together with its movements (the question names the money that goes back to each wallet's available balance) |
-| Loans | Money you lent and money you borrowed. Add collections or repayments, charges (interest, fees) and write-offs; outstanding amount; settled badge; delete a loan together with its entries. Stage 4: owed to you and owed by you, and how much of each side is settled |
-| Sign in (stage 4 part B) | Sign in with your email or username and your password or 6-digit PIN; create an account (email, optional username, password, personal details); confirm the email with the 6-digit code; forgot password; right after confirming, an optional PIN. Stage 5: the form wraps around the NAMI logo piece in the upper right corner |
+| Loans | Money you lent and money you borrowed. Add collections or repayments, charges (interest, fees) and write-offs; outstanding amount; settled badge; delete a loan together with its entries. Stage 4: owed to you and owed by you, and how much of each side is settled. Since 2026-12-28: a search over the name, the terms, the amounts (the loan, and what is still owed) and the dates (start and due), where every word must match; filters for Start date (All, Year, Month, Day, Range), Type (Lent and borrowed, Lent, Borrowed) and Status (Open at first, overdue loans included; Overdue, Settled, Archived, All statuses). The old "Show settled and archived" tick box is gone. The filters stay while you open a person or a loan and come back (until the browser tab closes). The list is split into Lent and Borrowed, one row per person: the name, how many matching loans, and the total still owed. A person's row opens their page: all their loans on that side, newest first, with Settled, Overdue and "Archived, not counted" badges. "Add loan" on a person's page, and on a loan's page next to Collection (or Repayment), Charge and Write-off, opens a new loan with the name and the side filled in; the list's own "Add loan" opens an empty form. The tiles and the chart follow the filters. Archived loans never count in what is owed (the rows, the Lent and Borrowed totals, a person's page, the tiles and the chart); where every loan is archived, "Archived" shows instead of ₱0.00. Since 2026-12-29: a loan's own page has no "Add loan" (it stays at the top of the list and on a person's page); the loan's page shows the same status badge as the person's page (Overdue, Settled or "Archived, not counted"; none while open); the badges follow one colour rule on every Loans page, on the web and the phone: Settled teal, Archived and "Archived, not counted" grey, Overdue amber; an archived loan's row is faded, but its badge keeps its full colour; "Clear filters" at the end of the filter row shows only while a filter differs from the start and puts back Open, all start dates, Lent and borrowed and no search |
+| Sign in (stage 4 part B) | Sign in with your email or username and your password or 6-digit PIN; create an account (email, optional username, password, personal details); confirm the email with the 6-digit code; forgot password; right after confirming, an optional PIN. Stage 5: the form wraps around the NAMI logo piece in the upper right corner. Since 2026-12-28: every password and PIN box (here and in Settings, on the web and the phone) has an eye on its right that shows or hides what was typed; a screen reader hears "Show password" or "Hide password" ("Show PIN" or "Hide PIN" for a PIN). Since 2026-12-29 the web hides the box again when its form is sent |
 | Settings (stage 4) | Theme, who is signed in, Sync issues (with the count of changes that need review), sign out. Part B: your details (full name, username, email, birth date with the age, mobile number, address; Edit), and PIN sign-in (set up, change or remove, each with your password) |
 | Categories | Expense and income categories: add, rename, archive, delete. Deleting one that is in use first asks where its transactions go (another category of the same kind, or "No category"). Stage 5: its spending limits go with the transactions to the category picked, or are deleted with "No category" |
 | Sync issues | Saves that clashed with another device. Each one shows both versions side by side, with two choices |
+
+**The phone app since 2026-12-29.** Activity has the web's Wallet and Type
+filters (Wallet: All wallets or one wallet; Type: All types, Expense,
+Income, Transfer, With a cost), and "View all transactions" carries them to
+All transactions. A choice with nothing in it says "No transactions for
+this choice." Activity, All transactions and the Loans list have "Clear
+filters", as on the web. An archived wallet, stash, category or loan has
+"Bring back" (was "Unarchive") on its edit screen.
 
 On a narrow window (below 640 px wide, such as a phone's browser) the tabs,
 your name, the theme, Settings and Sign out move into the menu (the three
@@ -388,13 +403,16 @@ there with the same email.
     without an "expired" note. Sign in again: the data is still there.
 12. A wrong address says it cannot reach the API; a wrong password says
     "The email, username or password is wrong."
-13. **Settled loans:** on the web Loans tab, tick "Show settled and archived"
-    (at the bottom; settled loans are hidden until then): a settled loan
-    shows a small "Settled" pill on the right of its card, also in a narrow
-    window and in both themes. On the loan's page the pill sits next to the
-    "They still owe ₱0.00" tile instead of stretching into a bar. On the
-    phone, settled loans always show in Loans with the same pill, and the
-    loan's page shows it under the amount.
+13. **Settled loans:** on the web Loans tab, set Status to "Settled" (or
+    "All statuses"; the list starts on "Open", so settled loans are hidden
+    until then). A person whose loans are all settled shows a small
+    "Settled" pill on the right of their row, and on their page each settled
+    loan has one too, also in a narrow window and in both themes. On the
+    loan's page the pill sits next to the "They still owe ₱0.00" tile
+    instead of stretching into a bar. On the phone, Loans hides settled
+    loans at first too: pick Status "Settled" or "All" to see them, with the
+    same pill on the person's row and on their loans; the loan's page shows
+    it under the amount.
 
 ### If the phone cannot reach the PC
 
@@ -421,7 +439,7 @@ there with the same email.
 | `POST /account/pin` | yes | `password`, `pin`: set up or change the PIN |
 | `POST /account/pin/remove` | yes | `password`: PIN sign-in off |
 | `POST /auth/dev-login` | no | Tests only: the tests turn it on when they build the app; no setting does (`DEV_LOGIN_CODE` is no longer used), so the running API answers 404. Never opens an email that has a password. The screens never use it |
-| `POST /sync/push` | yes | Send changes (`docs/03-sync.md`, sections 5 and 6) |
+| `POST /sync/push` | yes | Send changes (`docs/design/03-sync.md`, sections 5 and 6) |
 | `GET /sync/pull` | yes | Get changes after a cursor (section 7) |
 | `GET /api/me` | yes | The signed-in user with the personal details, `has_pin` and `pin_locked` (never a password or PIN) |
 | `GET /api/wallets` | yes | Wallets with `balance_minor`, `stashed_minor`, `available_minor` |
@@ -528,7 +546,7 @@ in-process API: the outbox rules, push and pull, every conflict choice,
 retries, server resets, and two simulated phones making random offline
 edits (`NAMI_SIM_SEEDS=40 npm test` runs 40 random runs instead of 3).
 
-Current count: 61 test files, 810 tests. The phone bundle check
+Current count (2026-12-29): 78 test files, 1053 tests. The phone bundle check
 (`npm run bundle-check -w apps/mobile`) builds the Android bundle into
 `apps/mobile/dist` (git-ignored) without starting any server.
 
@@ -565,10 +583,12 @@ Start the API and the web app as in "Start the web app", then:
    ₱349.75 available. "Take out" ₱400 from Cash: a yellow note says only
    ₱300.00 is there; cancel.
 6. Loans: add "I lent" ₱500 to a made-up name, paid out of Cash. Cash drops
-   by ₱500. Open the loan, add a collection of ₱200 into Cash: outstanding
-   ₱300. Add a charge of ₱50: ₱350. Add a write-off of ₱350: the loan shows
-   "Settled". Try a collection bigger than what is open: a yellow
-   "overpaid" note, and the save still works if you go ahead.
+   by ₱500. Open the loan (click the name, then the loan), add a collection
+   of ₱200 into Cash: outstanding ₱300. Add a charge of ₱50: ₱350. Add a
+   write-off of ₱350: the loan shows "Settled". Try a collection bigger than
+   what is open: a yellow "overpaid" note, and the save still works if you
+   go ahead. Back on Loans, the name is gone from the list: the list starts
+   on Status "Open". Pick "Settled" or "All statuses" to see it again.
 7. Edit and delete: change an amount, delete a transaction (asks first),
    archive a wallet ("Show archived" brings it back into view).
 8. Conflict: open a second browser (or a private window) at
@@ -637,11 +657,16 @@ On the web (today):
    the form: the number field goes away (and the number is cleared).
 4. Transactions: the search box finds by note, amount (`250`, `1,250.50`),
    date (`Dec 22`, `2026-12-22`), category or wallet; every word must
-   match. Dates: All, Year, Month, Day or Range (one or both ends). The
-   totals count what is shown. "Charts" shows income and expenses and the
+   match. Since 2026-12-28 it also finds titles, item names and item
+   amounts; the box says "Search title, item, note, amount, cost, date,
+   category or wallet" (on the phone: "Search title, item, note, amount,
+   cost, date, category, wallet"). Dates: All, Year, Month, Day or Range
+   (one or both ends). The totals count what is shown. "Charts" shows income and expenses and the
    top expense categories; click "Charts" to fold them away.
 5. Stashes: each stash's share, and progress to the targets. Loans: owed to
-   you and owed by you, and how much of each side is settled.
+   you and owed by you, and how much of each side is settled. Since
+   2026-12-28 these tiles and the chart follow the Loans filters and leave
+   archived loans out.
 6. Settings (top right, or in the menu): theme, who is signed in, Sync
    issues with its count, sign out.
 7. Switch the theme to Dark and back: the charts stay readable in both.
@@ -787,7 +812,13 @@ go through too). An APK built before stage 5 must be built again: stage 5
 is version `0.5.0`, Android `versionCode` 2 in `apps\mobile\app.json`
 (stage 4 was `0.4.0` / 1), so the phone can tell the two builds apart and
 installs it as an update ("Update it later" under "Build the APK at
-home").
+home"). Since 2026-12-28 the sync version is 4 (the transaction titles and
+items): apps and pages from before then get the same answer ("Please
+update the app"), their unsynced changes wait on the phone until the
+update, and an APK built before then must be built again ("Update it
+later"). Since 2026-12-29 that build is version `0.6.0`, Android
+`versionCode` 3: the title and items update needs a new APK, and the higher
+number lets it install over the stage 5 one (`0.5.0` / 2).
 
 **Costs.** Every expense, income and transfer can have an optional Cost (a
 fee), right after the Amount; empty means none. An expense takes amount +
@@ -797,11 +828,15 @@ Costs count as spending (in the charts, "Costs (fees)" in Top spending, and
 in the spending limits).
 
 **Spending limits.** Managed in Transactions (web) and Activity (phone),
-in the "Spending limits" card: Add limit, or tap a limit to edit or delete
+in the "Spending limits" card: since 2026-12-28 the first card inside
+Charts (open Charts to see it). Add limit, or tap a limit to edit or delete
 it. Each has a period (per day, week, month, year, or your own dates), an
 amount, optionally one expense category (otherwise all spending) and an
 optional name. Spending = expense amounts plus every cost in the period.
-**Weeks run Monday to Sunday.** Home shows the same bars, read only.
+Each limit counts its own period, not the page's filters (the card says
+so). **Weeks run Monday to Sunday.** Home shows the same bars, read only;
+a click (a tap on the phone) opens Transactions (Activity) with Charts
+open.
 
 On the web:
 
@@ -819,14 +854,17 @@ On the web:
    ₱210.00 out of the first wallet, ₱200.00 into the second. The totals show
    Costs, the chart has a Costs column. Type "With a cost": only those.
    Search "fee": the ones with a cost.
-4. Spending limits: add "Per week" ₱500.00, then one for a single
-   category. Each bar shows the amount spent, the limit and the %; amber
-   from 80%, red over 100%, always with the words too. Home shows them;
-   click one to open Transactions.
+4. Spending limits (Transactions, inside Charts): add "Per week" ₱500.00,
+   then one for a single category. Each bar shows the amount spent, the
+   limit and the %; amber from 80%, red over 100%, always with the words
+   too. Home shows them; click one to open Transactions with Charts open.
 5. Transactions: "Charts" and "History" fold by their titles and stay as
    you left them after a reload. With more than 50 entries, History shows
    Prev, Next and "Page 1 of n"; the totals, the charts and the search
-   always cover every match, on every page.
+   always cover every match, on every page. Since 2026-12-26, History shows
+   the latest 20 entries, grouped by day; with more than 20 matches, "View
+   all transactions (N)" opens All transactions, which shows Prev, Next and
+   "Page 1 of n" in pages of 50 (see "History by day (2026-12-26)").
 6. Wallets: two parts, "Your wallets" and "Charts" (By wallet and By type
    together), each folding by its title. If both charts were folded
    before, Charts starts folded.
@@ -846,15 +884,20 @@ On the web:
 On the phone (at home, as in "Test on your phone (stage 3)"):
 
 10. The menu and the sign-in screens show NAMI and the same layout (scaled
-    on a narrow phone). Home greets you by name and shows the limits.
-    Activity: the Cost field, the limits card, Charts and History fold,
-    and History loads 50 more as you scroll (no 300 limit). Stashes: Edit,
-    Delete.
+    on a narrow phone). Home greets you by name and shows the limits (a tap
+    opens Activity with Charts open). Activity: the Cost field, the limits
+    card (the first card inside Charts), Charts and History fold, and
+    History loads 50 more as you scroll (no 300 limit). Stashes: Edit,
+    Delete. Since 2026-12-26, Activity's History shows the latest 20
+    entries, grouped by day; with more than 20 matches, "View all
+    transactions (N)" opens All transactions, which loads 50 more as you
+    scroll, with no limit.
 11. Add a cost on the web, sync the phone: the cost and the balances are
     the same on both.
 12. The launcher label NAMI appears with the next APK build
     (`app.json` `name`). In the phone's Settings, Apps, NAMI, the version
-    reads 0.5.0.
+    reads 0.5.0. Since 2026-12-29 the APK is version 0.6.0 (Android build
+    3), so a new build reads 0.6.0.
 
 ## Final look checklist (for the user)
 
@@ -975,6 +1018,11 @@ On the phone, Activity:
 7. With more than 20 matches, "View all transactions (N)" opens All
    transactions with the same dates and search; it loads more as you scroll,
    to the last entry. Back (or Android's back button) returns to Activity.
+   Since 2026-12-29 the wallet and the type go along too, and Back keeps
+   what you changed on All transactions: Activity shows the dates, search,
+   wallet and type as they were there, as the web's "← Back to
+   Transactions" does. After "Clear filters" on All transactions, Activity
+   starts again on this month.
 
 ### Where your money is: switch parts off (2026-12-26)
 
@@ -1064,6 +1112,146 @@ a phone of 360 to 420 px.
 8. The phone app needs nothing here: its Home and Activity already fit a
    narrow screen (the text side of a row gets shorter and the amount keeps
    its place; the table's columns share the width).
+
+## Loans, Transactions and the eye checklist (2026-12-28 and 2026-12-29; for the user)
+
+Built 2026-12-28 and 2026-12-29: the Loans list's search, filters and
+person pages; the Transactions totals box and the spending limits inside
+Charts; transaction titles and item rows; the eye on password and PIN
+boxes; then one badge rule on Loans, "Clear filters", and the phone's
+Wallet and Type filters. Before the API's first start after the 2026-12-28
+update, stop it and copy `apps\api\.data` somewhere safe outside the Nami
+folder ("Start the API"). On the phone, reload the app in Expo Go, or build
+and install the APK 0.6.0 ("Build the APK at home"): an older app is asked
+to update.
+
+On the web (Ctrl+F5 once), Loans:
+
+1. In a new browser tab, the list starts on Status "Open" (overdue loans
+   included), every start date, "Lent and borrowed" and no search, with no
+   "Clear filters" button. It is split into Lent and Borrowed, one row per
+   person: the name, how many matching loans, and the total still owed.
+2. Search a name, an amount ("1,250.50" or "1250") or a date
+   ("2026-12-20" or "Dec"): only the loans that match every word stay. Try
+   the Start date (All, Year, Month, Day, Range), Type and Status filters:
+   the tiles and the "Owed vs settled" chart follow them.
+3. Change any filter: "Clear filters" appears at the end of the filter row.
+   Press it: Open, every start date, Lent and borrowed and an empty search
+   come back, the button goes away, and the cursor is in the search box.
+4. Click a person's row: their page lists all their loans on that side,
+   newest first, with what they still owe. Open a loan: the top of its page
+   says "← <their name>" (such as "← Juan"), not "← Loans"; it opens their
+   page again (no link shows while the page is still loading). Rename the
+   person with Edit: the link follows the new name. On their page,
+   "← Loans" goes back to the list, with the filters as you left them
+   (until the browser tab closes).
+5. "Add loan" at the top of the list opens an empty form. "Add loan" on a
+   person's page opens a new loan with the name and the side filled in. A
+   loan's own page has no "Add loan": only Collection (or Repayment),
+   Charge and Write-off.
+6. The badges have the same colours everywhere: Settled teal, Archived and
+   "Archived, not counted" grey, Overdue amber. On a person's page each
+   loan shows its badge (none while open), and the loan's own page shows
+   the same badge inside the "They still owe" (or "I still owe") box: in a
+   window 640 px or wider, at the right end of the box, centred between its
+   top and bottom; in a narrower window, on its own line under the amount.
+7. Open a loan, Edit, Archive. On the list, pick Status "Archived": that
+   person's row is faded, but its grey "Archived" badge is not. On the
+   person's page the loan's row is faded too, and its "Archived, not
+   counted" badge keeps its full colour. The loan no longer counts in what
+   is owed: not in the person's row, the Lent or Borrowed total, the
+   person's page, the tiles or the chart. Where every loan is archived,
+   "Archived" shows instead of ₱0.00. Edit, "Bring back" puts it back.
+7b. Delete a loan (open it, Edit, Delete) of a person who has other loans
+   on that side (archived ones count): you land on their page. Delete their
+   last loan on that side: you land on the Loans list, never an empty
+   person page. Press the browser's Back: "This loan was deleted or is not
+   on the server." with "← Loans".
+
+On the web, Transactions:
+
+8. Under the filters, one box on one line: the dates (such as "Dec 1, 2026
+   to Dec 31, 2026"), "N found" while you search, then In, Out and Costs.
+   In a narrow window it wraps, the dates first. All transactions shows the
+   same box.
+9. Pick Range and type a "from" date after the "to" date: a yellow note
+   says what is wrong, and the box and the "Top spending" note (in Charts)
+   show no dates, never "All time"; the note starts with "All wallets.".
+   Fix the dates: they come back. (The same when a month, year or day is
+   missing.)
+10. Open Charts: "Spending limits" is its first card, with "Add limit" in
+    its header and room between the button and the note under it. The note
+    ends with "Each limit counts its own day, week, month, year or dates,
+    not the filters above."
+11. Change the wallet, the type, the dates or the search: "Clear filters"
+    appears at the end of the filter row. Press it: this month, All
+    wallets, All types and an empty search come back, the button goes away,
+    and the cursor is in the search box. The same on All transactions.
+12. Add an expense with a Title (the box shows "Camping Adventure" as an
+    example) and two items ("+ Add item"), such as fare ₱25.00 and food
+    ₱150.00: Amount shows 175.00, fills itself and cannot be typed; its hint
+    says "The total of the items. Remove every item to type the amount
+    yourself." The Cost stays separate. Save: the row shows the title on top
+    and below it the wallet, the category, "2 items", the cost and the note.
+13. Edit it and press "Remove" on both items: Amount can be typed again,
+    with the items' total still in it. Pick Transfer on a form with a title
+    or items: both are cleared.
+14. Search the title, an item name or an item amount: the entry is found.
+15. Make a sync issue as in the Stage 2 checklist, step 8, but with this
+    entry: save food ₱120.00 in the first browser, then food ₱130.00 in the
+    second. Sync issues shows the items in words: "fare ₱25.00, food
+    ₱130.00" (this browser) against "fare ₱25.00, food ₱120.00" (the other
+    device).
+
+On the web, the eye:
+
+16. Sign out (and confirm). The password box has an eye on its right.
+    Click it: the password shows; click again: it hides. The cursor stays
+    where it was. A screen reader hears "Show password" or "Hide password"
+    ("Show PIN" or "Hide PIN" in a PIN box).
+17. Show the password, then press Sign in (or let a wrong password fail):
+    the box is hidden again. The same eye is in every password and PIN box:
+    Create an account, Forgot password and Settings.
+
+On the phone:
+
+18. Loans: the same search, filters and person rows as on the web. "Clear
+    filters" shows at the bottom right of the filter card while a filter is
+    changed, and puts back Open, every start date, Lent and borrowed and no
+    search. "Add" at the top of the list opens an empty loan; "Add loan" on
+    a person's screen fills in the name and the side; a loan's own screen
+    has "Add entry" and "Edit loan", no "Add loan". Back from a loan goes to
+    the person's screen. Delete a loan (Edit loan, Delete): while that
+    person still has loans on that side, you land on their screen; after
+    their last one, on the Loans list.
+19. The badges as on the web (Settled teal, Archived and "Archived, not
+    counted" grey, Overdue amber), and a loan's own screen shows the same
+    badge as the person's screen, inside the top card, under the amount.
+20. Edit an archived wallet, stash, category or loan: the button says
+    "Bring back".
+21. Activity: under the dates, "Wallet" (All wallets first) and "Type" (All
+    types, Expense, Income, Transfer, With a cost). Pick a wallet and "With
+    a cost": only those entries, and Costs counts only what that wallet
+    paid. "View all transactions" keeps them. A choice with nothing in it
+    says "No transactions for this choice."
+22. Change any filter: "Clear filters" at the bottom right of the filter
+    card. Tap it: this month, All wallets, All types and no search. The same
+    on All transactions. There, change the search or the wallet, then Back
+    (or Android's back button): Activity shows the same filters. Open All
+    transactions again, tap "Clear filters", then Back: Activity starts
+    again on this month, All wallets, All types and no search.
+23. The totals card under the filters: the dates, "N found" while you
+    search, In, Out and Costs on one line (it wraps on a narrow phone). A
+    wrong range shows no dates. Inside Charts the limits card comes first,
+    with room under "Add limit".
+24. Add an expense with a Title and items ("+ Add item"): Amount shows their
+    total and cannot be typed; "Remove" every item and it can be typed
+    again. In the list: the title on top, then the wallet, the category,
+    "N items", the cost and the note below it.
+25. Every password and PIN box (sign-in, Create an account, Forgot
+    password, Settings) has the eye; it shows and hides what was typed, and
+    TalkBack or VoiceOver says "Show password" or "Hide password". A new
+    screen starts hidden.
 
 ## Email setup at home
 
@@ -1268,10 +1456,16 @@ phone that have not synced yet are lost when you uninstall, so sync first.
 
 **Update it later:**
 
-1. In `apps\mobile\app.json`, raise `android.versionCode` by one (3, 4,
-   ...; Android refuses an update with the same or a lower number) and, if
-   you like, `version` (for example `0.5.1`). Stage 5 already set them to
-   2 and `0.5.0`, so for the first stage 5 build skip this step.
+1. In `apps\mobile\app.json`, raise `android.versionCode` by one (4, 5,
+   ...; Android refuses an update with a lower number, and every new build
+   gets a higher one anyway) and, if you like, `version` (for example
+   `0.6.1`). `apps\mobile\test\polish-phone.test.ts` checks the exact
+   `version` and `versionCode`: change them there too, or `npm test`
+   fails. Stage 5 already set them to
+   2 and `0.5.0`, so for the first stage 5 build skip this step. Since
+   2026-12-29 they are 3 and `0.6.0`, already set: the title and items
+   update needs a new APK that installs over the stage 5 one. So for the
+   first 0.6.0 build skip this step too; the next raise is to 4.
 2. Run the "Once: the Android project" block again, in a PowerShell
    window in the Nami folder, starting with its first line (usage data
    off). If you add `--clean`, redo the signing config.
@@ -1394,7 +1588,7 @@ Nami/
 ├─ apps/web/          the web app: src/ (screens, lib, api), test/
 ├─ apps/mobile/       the phone app (Expo): src/ (db, repo, sync, screens, ui, state), test/,
 │                     assets/ (icons), plugins/ (APK settings), scripts/ (make-icons.mjs)
-├─ docs/              design, progress notes, security check
+├─ docs/              guides/, design/, reviews/, security/, progress/
 ├─ .npmrc             install safety settings
 └─ package.json       npm workspaces
 ```

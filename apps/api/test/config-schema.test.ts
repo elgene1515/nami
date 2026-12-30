@@ -14,8 +14,8 @@ describe('loadConfig', () => {
       port: 8787,
       authMode: 'dev',
       devJwtSecret: null,
-      // Stage 5: the floor (older apps would ignore transaction costs).
-      minSchemaVersion: 3,
+      // Stage 5: the floor (older apps would ignore transaction costs; 4 since 2026-12-28: titles and items).
+      minSchemaVersion: 4,
       nodeEnv: 'development',
     });
     expect(c.dataDir).toBe(path.resolve(API_ROOT, '.data/pglite'));
@@ -102,6 +102,9 @@ describe('server schema matches the shared contract', () => {
     for (const u of ['.abc', 'abc.', 'ab c', 'Abc', 'a@b']) expect(re.test(u) && shared.checkUsername(u) === null, u).toBe(false);
     expect(schema.CATEGORY_KINDS).toEqual(shared.CATEGORY_KINDS);
     expect(schema.TRANSACTION_KINDS).toEqual(shared.TRANSACTION_KINDS);
+    // 2026-12-28: the title and items CHECKs use the shared limits.
+    expect(schema.TITLE_MAX).toBe(shared.TITLE_MAX);
+    expect(schema.MAX_ITEMS).toBe(shared.MAX_ITEMS);
     expect(schema.STASH_MOVEMENT_KINDS).toEqual(shared.STASH_MOVEMENT_KINDS);
     expect(schema.LOAN_DIRECTIONS).toEqual(shared.LOAN_DIRECTIONS);
     expect(schema.LOAN_ENTRY_KINDS).toEqual(shared.LOAN_ENTRY_KINDS);

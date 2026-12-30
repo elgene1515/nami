@@ -81,18 +81,24 @@ export async function handlePush(db: Db, userId: string, body: unknown, opts: Pu
  * value means what that phone saw: 0 (migration 0006 gave every older row a
  * cost of 0). So a cost set meanwhile on another device is still a
  * delete_edited conflict, and a stage 5 app, which always sends the field, is
- * checked exactly as before. Updates need nothing: their expect holds only the
- * fields they change, and an older app never changes a field it does not know.
- * Creates get the same values from CREATE_DEFAULTS.
+ * checked exactly as before. Creates get the same values from CREATE_DEFAULTS.
+ *
+ * SCHEMA_VERSION 4 (migration 0007): title and items, which every older row
+ * has as null. Updates get the missing values too now: an amount change must
+ * also expect the items (FIELD_GROUPS), and an update an older app queued
+ * never has them. With the filled-in null, items added meanwhile on another
+ * device make that update an edit_edit conflict instead of leaving an amount
+ * that no longer matches the items. A filled-in field the update does not
+ * change or belong with is never checked (decide).
  */
 const ADDED_FIELDS: Partial<Record<Entity, Readonly<Record<string, unknown>>>> = {
-  transactions: { cost_minor: 0 },
+  transactions: { cost_minor: 0, title: null, items: null },
 };
 
-/** A delete whose expect lacks a field added later expects that field's old value; anything else is returned as it is. */
+/** A delete or update whose expect lacks a field added later expects that field's old value; anything else is returned as it is. */
 export function withAddedFieldDefaults(m: PushMutation): PushMutation {
   const added = ADDED_FIELDS[m.entity];
-  if (m.op !== 'delete' || !added || m.expect === null) return m;
+  if (m.op === 'create' || !added || m.expect === null || typeof m.expect !== 'object') return m;
   const expect = m.expect;
   const missing = Object.entries(added).filter(([f]) => !has(expect, f));
   if (missing.length === 0) return m;

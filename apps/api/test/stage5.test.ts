@@ -20,7 +20,6 @@ import {
 import { sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
 import { MIGRATIONS_DIR } from '../src/db/client';
@@ -306,22 +305,32 @@ describe('changes queued on a stage 4 phone, sent after the update (garp-stage5 
     const tx = await create(d, 'transactions', rows.transaction(u, cash.id, { amount_minor: 1000 }));
     expect((await d.pushOne(buildUpdate('transactions', tx, { cost_minor: 75 }, new Date().toISOString())!)).status).toBe('applied');
     // The stage 4 phone changes the amount and the note; it never sends or expects a cost.
-    const up = buildUpdate('transactions', tx, { amount_minor: 1200, note: 'Lunch' }, new Date().toISOString())!;
-    expect(Object.keys(up.expect!).sort()).toEqual(['amount_minor', 'note']);
+    // (2026-12-28: today's buildUpdate also sends and expects the amount's items, which a
+    // stage 4 phone never knew, so its queued update is the same without them.)
+    const built = buildUpdate('transactions', tx, { amount_minor: 1200, note: 'Lunch' }, new Date().toISOString())!;
+    const { items: _items, ...queued } = built.expect!;
+    const { items: _sent, ...set } = built.set;
+    const up = { ...built, set, expect: queued };
+    expect(Object.keys(up.expect).sort()).toEqual(['amount_minor', 'note']);
+    expect(Object.keys(up.set).sort()).toEqual(['amount_minor', 'note', 'updated_at']);
     const r = await d.pushOne(up);
     expect(r.status).toBe('applied');
     expect(r.row).toMatchObject({ amount_minor: 1200, note: 'Lunch', cost_minor: 75 });
   });
 
-  it('only a delete that lacks the field gets the old value; nothing else changes', () => {
+  // 2026-12-28 (SCHEMA_VERSION 4): title and items are added fields too, and an
+  // update that lacks them gets them now (an amount change must expect the items).
+  it('only a delete or update that lacks an added field gets its old value; nothing else changes', () => {
     const id = newId();
     const del = { mutation_id: newId(), entity: 'transactions' as const, op: 'delete' as const, id, set: { deleted_at: 'x' }, expect: { amount_minor: 5 } };
-    expect(withAddedFieldDefaults(del).expect).toEqual({ amount_minor: 5, cost_minor: 0 });
+    expect(withAddedFieldDefaults(del).expect).toEqual({ amount_minor: 5, cost_minor: 0, title: null, items: null });
     expect(del.expect).toEqual({ amount_minor: 5 });
-    const sent = { ...del, expect: { amount_minor: 5, cost_minor: 40 } };
+    const sent = { ...del, expect: { amount_minor: 5, cost_minor: 40, title: 'Trip', items: null } };
     expect(withAddedFieldDefaults(sent)).toBe(sent);
     const update = { ...del, op: 'update' as const, set: { amount_minor: 6 } };
-    expect(withAddedFieldDefaults(update)).toBe(update);
+    expect(withAddedFieldDefaults(update).expect).toEqual({ amount_minor: 5, cost_minor: 0, title: null, items: null });
+    const create = { ...del, op: 'create' as const, expect: null };
+    expect(withAddedFieldDefaults(create)).toBe(create);
     const wallet = { ...del, entity: 'wallets' as const };
     expect(withAddedFieldDefaults(wallet)).toBe(wallet);
     const broken = { ...del, expect: null };
@@ -330,20 +339,23 @@ describe('changes queued on a stage 4 phone, sent after the update (garp-stage5 
 });
 
 describe('the oldest app version still served', () => {
-  it('is 3 whatever MIN_SCHEMA_VERSION says: older apps would drop the cost and show wrong balances', () => {
-    expect(SCHEMA_VERSION).toBe(3);
-    expect(OLDEST_SAFE_SCHEMA_VERSION).toBe(3);
-    expect(loadConfig({ MIN_SCHEMA_VERSION: '1' }).minSchemaVersion).toBe(3);
+  // 2026-12-28: the floor is 4 now (title and items); test/title-items.test.ts checks an app at 3.
+  it('is 4 whatever MIN_SCHEMA_VERSION says: older apps would drop the cost (below 3) or the title and items (below 4)', () => {
+    expect(SCHEMA_VERSION).toBe(4);
+    expect(OLDEST_SAFE_SCHEMA_VERSION).toBe(4);
+    expect(loadConfig({ MIN_SCHEMA_VERSION: '1' }).minSchemaVersion).toBe(4);
+    expect(loadConfig({ MIN_SCHEMA_VERSION: '3' }).minSchemaVersion).toBe(4);
     expect(loadConfig({ MIN_SCHEMA_VERSION: '4' }).minSchemaVersion).toBe(4);
+    expect(loadConfig({ MIN_SCHEMA_VERSION: '5' }).minSchemaVersion).toBe(5);
   });
 
-  it('a push or pull at version 2 gets 426 "update the app", even on a server set to 1; /health says 3', async () => {
+  it('a push or pull at version 2 gets 426 "update the app", even on a server set to 1; /health says 4', async () => {
     const { d, u } = await newDevice();
     const push = await d.push([buildCreate('wallets', rows.wallet(u))], { schema_version: 2 });
     expect([push.status, push.body.error]).toEqual([426, 'upgrade_required']);
     const pull = await d.pull(0, undefined, { schema_version: '2' });
     expect(pull.status).toBe(426);
-    expect((await call(server, 'GET', '/health')).body.min_schema_version).toBe(3);
+    expect((await call(server, 'GET', '/health')).body.min_schema_version).toBe(4);
   });
 });
 
@@ -439,7 +451,8 @@ describe('migration 0006 on stage-4 data', () => {
     const before = await balances();
     const txBefore = await rowsNow();
 
-    await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+    // Migration 0006 only (2026-12-28: 0007 adds title and items; test/title-items.test.ts covers it).
+    await run(files.slice(0, 7));
     expect(await balances()).toEqual(before);
     expect((await rowsNow()).map(({ cost_minor, ...rest }) => [Number(cost_minor), rest])).toEqual(txBefore.map((r) => [0, r]));
 

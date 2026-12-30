@@ -213,7 +213,12 @@ describe('the phone migration 0002 keeps stage-4 data', () => {
           VALUES (${id}, ${newId()}, '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z', 'expense', ${newId()}, 4321, '2026-12-20', 'Lunch', 'synced', 9)`,
     );
     const before = db.all<Record<string, unknown>>(sql`SELECT * FROM transactions WHERE id = ${id}`)[0]!;
-    await migrate(db, bundle);
+    // Migration 0002 only (2026-12-28: 0003 adds title and items; test/title-items-phone.test.ts covers it).
+    const upTo0002 = {
+      journal: { ...bundle.journal, entries: bundle.journal.entries.slice(0, 3) },
+      migrations: { m0000: bundle.migrations.m0000!, m0001: bundle.migrations.m0001!, m0002: bundle.migrations.m0002! },
+    };
+    await migrate(db, upTo0002);
     const after = db.all<Record<string, unknown>>(sql`SELECT * FROM transactions WHERE id = ${id}`)[0]!;
     expect(after).toEqual({ ...before, cost_minor: 0 });
     expect(db.all(sql`SELECT * FROM spending_limits`)).toEqual([]);

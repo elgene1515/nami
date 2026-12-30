@@ -46,7 +46,9 @@ export const zMinorAmount = z.number().int().min(1).max(MAX_MINOR);
 export const zCostMinor = z.number().int().min(0).max(MAX_MINOR);
 export const zSignedMinor = z.number().int().min(-MAX_MINOR).max(MAX_MINOR);
 export const zCurrency = z.enum(SUPPORTED_CURRENCIES);
-const zName = z.string().trim().min(1).max(100).refine(isSafeText, { message: SAFE_TEXT_MESSAGE });
+/** A trimmed, non-empty name of at most `max` characters. */
+const zNameOf = (max: number) => z.string().trim().min(1).max(max).refine(isSafeText, { message: SAFE_TEXT_MESSAGE });
+const zName = zNameOf(100);
 const zOptName = zName.nullable();
 const zOptText = (max: number) => z.string().max(max).refine(isSafeText, { message: SAFE_TEXT_MESSAGE }).nullable();
 const zSortOrder = z.number().int().min(-1_000_000).max(1_000_000);
@@ -67,6 +69,27 @@ const zAccountNumber = z
   .regex(ACCOUNT_NUMBER_RE, { message: 'use letters, digits, spaces or dashes' })
   .nullable();
 const zColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'must be a color like #0f766e' }).nullable();
+
+/**
+ * SCHEMA_VERSION 4: a transaction's optional title and item rows (expense and
+ * income only). The items are kept on the transaction itself, so they always
+ * sync together with its amount, which is exactly their total.
+ */
+export const TITLE_MAX = 100;
+export const ITEM_NAME_MAX = 100;
+export const MAX_ITEMS = 50;
+
+/** One item row: what it was for (1 to 100 characters, trimmed) and its amount (more than 0). */
+export interface TransactionItem {
+  name: string;
+  amount_minor: number;
+}
+
+/** A transaction's title: like a name, at most TITLE_MAX characters; null when there is none. */
+const zTitle = zNameOf(TITLE_MAX).nullable();
+const zItem = z.object({ name: zNameOf(ITEM_NAME_MAX), amount_minor: zMinorAmount }).strict();
+/** 1 to 50 rows; null when the transaction has none. */
+const zItems = z.array(zItem).min(1).max(MAX_ITEMS).nullable();
 
 const baseShape = {
   id: zUuid,
@@ -115,6 +138,13 @@ const transactionShape = {
   cost_minor: zCostMinor,
   occurred_on: zCalendarDate,
   note: zOptText(1000),
+  // SCHEMA_VERSION 4. Both M fields, like every transaction field. A title
+  // behaves like the note; items are checked together with the amount
+  // (FIELD_GROUPS in sync/fields.ts). Neither is allowed on a transfer.
+  // Null or absent means none (every row the server or the phone stores has
+  // both, null until set; a create gets null from CREATE_DEFAULTS).
+  title: zTitle.optional(),
+  items: zItems.optional(),
 };
 
 const stashShape = {
@@ -199,6 +229,31 @@ export function costTotalOk(r: { amount_minor: number; cost_minor: number }): bo
 }
 
 /**
+ * The total of item rows, or null when it goes past MAX_MINOR (no amount can
+ * be that large, so such a list never matches). Each row is at most MAX_MINOR,
+ * so a running total just past MAX_MINOR is still clearly past it.
+ */
+export function itemsTotal(items: ReadonlyArray<{ amount_minor: number }>): number | null {
+  let total = 0;
+  for (const i of items) {
+    total += i.amount_minor;
+    if (!(total <= MAX_MINOR)) return null;
+  }
+  return total;
+}
+
+/** SCHEMA_VERSION 4, same rule as the CHECK `tx_detail_chk`: a transfer has no title and no items. */
+export function transferDetailsOk(r: { kind: string; title?: unknown; items?: unknown }): boolean {
+  return r.kind !== 'transfer' || ((r.title ?? null) === null && (r.items ?? null) === null);
+}
+
+/** SCHEMA_VERSION 4: with items, the amount is exactly their total (without items it is typed). */
+export function itemsMatchAmount(r: { amount_minor: unknown; items?: unknown }): boolean {
+  if (r.items === null || r.items === undefined || !Array.isArray(r.items)) return true; // a broken list fails on its own field
+  return itemsTotal(r.items as ReadonlyArray<{ amount_minor: number }>) === r.amount_minor;
+}
+
+/**
  * Stage 5, same rule as the CHECK `sl_period_chk`: a date range has both
  * ends (the start not after the end); the other periods have none.
  */
@@ -222,7 +277,9 @@ export const TransactionRowSchema = z
       'a transfer needs to_wallet_id (not the same wallet) and no category; other kinds have no to_wallet_id',
     path: ['kind'],
   })
-  .refine(costTotalOk, { message: 'the amount and the cost together are too large', path: ['cost_minor'] });
+  .refine(costTotalOk, { message: 'the amount and the cost together are too large', path: ['cost_minor'] })
+  .refine(transferDetailsOk, { message: 'a transfer has no title and no items', path: ['kind'] })
+  .refine(itemsMatchAmount, { message: 'the item amounts must add up to the amount', path: ['amount_minor'] });
 export const StashRowSchema = z.object(stashShape).strict();
 export const StashMovementRowSchema = z.object(stashMovementShape).strict();
 export const LoanRowSchema = z.object(loanShape).strict();
@@ -299,6 +356,19 @@ export const ROW_FIELDS: Record<Entity, readonly string[]> = {
   spending_limits: Object.keys(spendingLimitShape),
 };
 
+/**
+ * SCHEMA_VERSION 4: fields that hold a list (a transaction's items). They are
+ * jsonb on the server and JSON text on the phone, so the two databases'
+ * row code turns them into JSON on the way in (and back on the phone).
+ */
+export const JSON_FIELDS: Partial<Record<Entity, readonly string[]>> = {
+  transactions: ['items'],
+};
+
+export function isJsonField(entity: Entity, field: string): boolean {
+  return JSON_FIELDS[entity]?.includes(field) ?? false;
+}
+
 /** Checks one field value; returns the cleaned value or an error message. */
 export function validateField(
   entity: Entity,
@@ -325,7 +395,7 @@ export const CREATE_DEFAULTS: Record<Entity, Record<string, unknown>> = {
     deleted_at: null,
   },
   categories: { icon: null, color: null, sort_order: 0, archived_at: null, deleted_at: null },
-  transactions: { to_wallet_id: null, category_id: null, cost_minor: 0, note: null, deleted_at: null },
+  transactions: { to_wallet_id: null, category_id: null, cost_minor: 0, note: null, title: null, items: null, deleted_at: null },
   stashes: {
     currency_code: 'PHP',
     target_minor: null,

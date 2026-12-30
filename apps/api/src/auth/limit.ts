@@ -60,7 +60,7 @@ function requestHost(c: Context): string | undefined {
  * Every app on a phone that reaches the API through adb reverse is loopback
  * too, and so is anyone else signed in on the PC: they get the PC's window,
  * which still has a limit. If the API ever sits behind a proxy on the same
- * machine, every caller would look like the PC: see docs/04-local-and-deploy.md.
+ * machine, every caller would look like the PC: see docs/design/04-local-and-deploy.md.
  */
 export function fromThisPc(c: Context, allowedOrigins: readonly string[]): boolean {
   const address = socketAddress(c);

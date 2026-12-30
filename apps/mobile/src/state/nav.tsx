@@ -3,12 +3,20 @@
 // a loan) stack on top. The Android back button closes the top screen first,
 // then goes back to Home.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Period } from '@nami/shared';
+import type { Period, TransactionTypeFilter } from '@nami/shared';
 import { BackHandler } from 'react-native';
 
 export type Tab = 'home' | 'wallets' | 'activity' | 'stashes' | 'loans' | 'categories' | 'issues' | 'settings';
-/** Detail screens on top of a page. allTransactions (2026-12-26): every match, opened from Activity's "View all" with its dates and search. */
-export type Route = { name: 'stash'; id: string } | { name: 'loan'; id: string } | { name: 'allTransactions'; period: Period; query: string };
+/**
+ * Detail screens on top of a page. allTransactions (2026-12-26): every match, opened from Activity's "View all" with its dates and search
+ * (and its wallet and type since 2026-12-29).
+ * loanPerson (2026-12-28): one person's loans on one side, opened from the Loans list.
+ */
+export type Route =
+  | { name: 'stash'; id: string }
+  | { name: 'loan'; id: string }
+  | { name: 'loanPerson'; direction: 'lent' | 'borrowed'; counterparty: string }
+  | { name: 'allTransactions'; period: Period; query: string; walletId: string; kind: TransactionTypeFilter };
 
 interface Nav {
   tab: Tab;

@@ -92,7 +92,7 @@ leave a row without its outbox entry, or the reverse):
 | Action | Outbox entry |
 |---|---|
 | **Create** | New entry: `op = create`, `fields` = all fields, `expect = null`. |
-| **Update** | Work out which fields really changed (nothing changed = nothing queued). If the row's newest entry is an unsent `create`: nothing to add (the create sends the whole row as it is at send time). If it is an unsent `update`: merge into it: add the new fields; keep the `expect` values already there; add the old values of newly changed fields to `expect`. Otherwise add a new entry: `op = update`, `fields` = changed fields, `expect` = their values before this edit. |
+| **Update** | Work out which fields really changed (nothing changed = nothing queued). If the row's newest entry is an unsent `create`: nothing to add (the create sends the whole row as it is at send time). If it is an unsent `update`: merge into it: add the new fields; keep the `expect` values already there; add the old values of newly changed fields to `expect`. Otherwise add a new entry: `op = update`, `fields` = changed fields, `expect` = their values before this edit. Since 2026-12-28 the rest of a changed field's group goes along in `fields` and `expect`, as the row was before this edit (a transaction's amount and items, section 9). |
 | **Delete** | If the row's only entry is an unsent `create`: remove the entry **and** the row; nothing ever left the phone. Otherwise add a new entry: `op = delete`, `fields = ['deleted_at']`, `expect` = the row's current values of every M field, with `deleted_at: null`. Any earlier entries of the row are sent and confirmed first (section 4, one per row), so by the time the delete is checked the server should hold exactly those values. Set the row's `deleted_at`. |
 | **Restore** (undo a delete) | If the delete entry has not been sent yet: remove it and clear `deleted_at`. Otherwise: an ordinary update of `deleted_at` back to null, with `expect {deleted_at: <the delete time>}`. |
 
@@ -117,7 +117,12 @@ lost.
    entry of each row, **at most one entry per row**, up to 100 entries.
    Skip entries already deferred during this run. (Why one per row: the
    second edit's `expect` includes the first edit's values, so it must wait
-   until the first one is confirmed.)
+   until the first one is confirmed.) Since 2026-12-28 a batch also stops
+   at about 512 KB of JSON (`PUSH_BYTE_BUDGET` in `src/sync/push.ts`, half
+   the server's 1 MiB request limit); the first entry always goes. A
+   transaction with 50 long item names can weigh up to about 80 KB at worst
+   (escaped characters weigh more, and an update carries the items twice, in
+   `set` and in `expect`), so 100 such changes would not fit in one request.
 3. **Freeze before sending:** for each entry sent for the first time, build
    its body (`set` = the current values of its `fields`; for a create, the
    whole row) and store it in `sent_body`. Add 1 to `attempts` for every
@@ -206,6 +211,12 @@ Content-Type: application/json
 (IDs are shortened examples. `created_at` and `updated_at` travel with the
 change but are never compared.)
 
+(Since 2026-12-28 the request says `"schema_version": 4`; an update that
+changes `amount_minor` also sends `items` in `set` and `expect` (here
+`null`), as one group (section 9); and a delete's `expect` holds every
+transaction field, `cost_minor`, `title` and `items` too. The example above
+is kept as first written.)
+
 ```json
 {
   "server_time": "2026-12-22T05:12:03.456Z",
@@ -253,7 +264,9 @@ says what the phone does with each.
 ## 6. Push, step by step (server side)
 
 1. Check the token: it gives `user_id`. Check the request shape (zod), at
-   most 100 mutations.
+   most 100 mutations. A request body over 1 MiB gets `413 too_large`
+   (since 2026-12-28 the phone keeps each push under about 512 KB,
+   section 4).
 2. `schema_version` below the supported minimum: `426`. `dataset_id` not
    this server's: `409 dataset_changed`.
 3. Register the device (`devices` row for this user). If that device ID
@@ -533,6 +546,20 @@ More details:
 `created_at` and `updated_at` are never compared. `deleted_at` and
 `archived_at` compare as "set or not set", whatever the timestamp.
 
+**Field groups (since 2026-12-28).** A transaction's `title` and `items`
+are M fields like the rest of its fields. The amount and the items are only
+right together (with items, the amount is their total), so they form one
+group (`FIELD_GROUPS` in `packages/shared/src/sync/fields.ts`), an
+exception to rule 2's field-by-field merge. An update that changes either
+one sends both, and expects both as the device saw them. If another device
+changed either one in the meantime, the update is the usual `edit_edit`
+conflict, so one device's items never end up with the other device's
+amount. The conflict's "mine" holds the whole pair, so "Keep this phone's"
+sends it again as one change. For an update an older app queued (without
+`items` in its `expect`), the server reads the missing value as null, the
+only value that app ever saw (`withAddedFieldDefaults` in
+`apps/api/src/sync/push.ts`).
+
 ### The decision (server, shared code)
 
 ```ts
@@ -626,7 +653,10 @@ conflict list and resolve view):
   went through. Deleting a loan sends its entry deletes first and the loan
   delete only after all of them went through, so no entry is ever left
   under a deleted loan (the phone does both in one SQLite transaction,
-  section 12).
+  section 12). (Since 2026-12-28 the phone's batches also have a byte
+  budget, section 4. The web needs none: it saves one row at a time, and
+  its bulk deletes, moves and restores carry no items, so each part stays
+  far below the server's 1 MiB limit.)
 
 ---
 
@@ -739,6 +769,18 @@ Reload the page (Ctrl+F5), then try again." An old phone keeps its outbox
 and pushes it after the update. Tests: `apps/api/test/stage5.test.ts` ("the version floor") and
 `apps/web/test/stage5-web.test.ts`.
 
+**As built (2026-12-28).** `SCHEMA_VERSION` and
+`OLDEST_SAFE_SCHEMA_VERSION` are both 4: `transactions.title` and
+`transactions.items` (both M fields; server migration `0007_title_items`,
+phone migration `0003_title_items`; `02-schema.md` section 4.10). An app
+below 4 would drop the title and the items on pull, and its next edit of
+the amount would no longer match the items, so it gets
+`426 upgrade_required` ("Please update the app"), like versions 1 and 2. Its
+unsynced changes wait on the phone and go out after the update: a create
+without the two fields gets null for both (`CREATE_DEFAULTS`), and a
+delete or update without them in its `expect` is read as expecting null
+(`withAddedFieldDefaults`, section 9, "Field groups").
+
 **Stage 5, also:**
 - **Deleting a stash** deletes its movements first, then the stash (on the
   phone in the outbox order, on the web in steps), so the server's
@@ -766,7 +808,8 @@ and pushes it after the update. Tests: `apps/api/test/stage5.test.ts` ("the vers
   millisecond precision (`date_trunc`), the precision the JSON carries, so
   no row is skipped or repeated between pages. The web reads every page
   (pages of 1000) and shows 50 at a time; filters, search and totals use
-  every match.
+  every match. (Since 2026-12-26 the Transactions tab shows the latest 20,
+  and the All transactions page shows 50 at a time.)
 - **Signing up again** (`POST /auth/register` for an email whose sign-up
   still waits for its code): only the PC that runs the API may replace it
   while the code works (unused, tries left, not expired); other devices get
@@ -787,8 +830,9 @@ entries take today's date from the phone clock. Sync itself does not care.
 - `src/sync/push.ts` builds the batch (one entry per row, at most 100,
   deferred ones skipped for the run; the batch ends at the first later entry
   of a row already in it, so nothing overtakes that entry: a loan's delete
-  never goes ahead of the delete of an entry whose create is unconfirmed),
-  freezes it before the call, and
+  never goes ahead of the delete of an entry whose create is unconfirmed;
+  since 2026-12-28 also at most about 512 KB of JSON, `PUSH_BYTE_BUDGET`,
+  section 4), freezes it before the call, and
   applies the answers in one transaction. `src/sync/pull.ts` applies a
   page and its cursor in one transaction. While a row has pending
   entries, a server copy keeps its pending fields and its `updated_at`.
@@ -861,6 +905,10 @@ entries take today's date from the phone clock. Sync itself does not care.
 Starting point unless stated: transaction **T**, an expense of ₱100.00
 (`amount_minor 10000`), note "lunch", `server_seq 1037`. The phone has it
 synced (`synced_seq 1037`).
+
+(Since 2026-12-28 every amount change below also carries `items`, `null`
+for T, in its `set` and `expect`, because the amount and the items are one
+group (section 9). The steps leave it out.)
 
 ### E1. The same transaction edited on the phone and on the web while the phone is offline
 

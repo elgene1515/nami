@@ -100,7 +100,12 @@ export function createApp(deps: AppDeps) {
       maxAge: 600,
     }),
   );
-  // 100 mutations of normal rows fit easily in 1 MB.
+  // 1 MiB per request. Since transactions have items, 100 changes can weigh
+  // more than that, so the phone also keeps each push under about 512 KB of
+  // JSON (PUSH_BYTE_BUDGET in apps/mobile/src/sync/push.ts; the first change
+  // always goes, and one change is at most about 80 KB). The web sends a
+  // single row per save, and its bulk deletes, moves and restores carry no
+  // items, so its parts stay far below the limit.
   app.use(
     '*',
     bodyLimit({

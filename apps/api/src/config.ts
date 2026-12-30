@@ -89,8 +89,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     devJwtSecret: secret,
     tokenTtlDays: int(env, 'TOKEN_TTL_DAYS', 30, 1, 365),
     corsOrigins,
-    // Stage 5: never below OLDEST_SAFE_SCHEMA_VERSION (3), even when an older
-    // .env still says MIN_SCHEMA_VERSION=1: older apps would ignore costs.
+    // Stage 5: never below OLDEST_SAFE_SCHEMA_VERSION (4 since 2026-12-28), even
+    // when an older .env still says MIN_SCHEMA_VERSION=1 or 3: older apps would
+    // ignore costs (below 3) or titles and items (below 4).
     minSchemaVersion: Math.max(int(env, 'MIN_SCHEMA_VERSION', OLDEST_SAFE_SCHEMA_VERSION, 0, 1000), OLDEST_SAFE_SCHEMA_VERSION),
     nodeEnv,
     devLoginEnabled: false,

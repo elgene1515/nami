@@ -9,6 +9,8 @@
 // never a timestamp, so no time zone can move an entry to another day. Only
 // "today" comes from the device's clock (todayLocal).
 import { exactSum } from './analytics';
+import { costCounts } from './filters';
+import { formatMoney } from './money';
 
 /** Entries on the Transactions tab; more than this shows "View all transactions (N)". */
 export const HISTORY_LATEST = 20;
@@ -18,6 +20,47 @@ export const DAYS_OPEN_BY_DEFAULT = 3;
 /** "View all transactions (N)" shows only when more match than the tab lists (not at exactly HISTORY_LATEST). */
 export function showsViewAll(total: number): boolean {
   return total > HISTORY_LATEST;
+}
+
+/**
+ * An expense's or an income's line in the transaction lists (2026-12-28), the
+ * same on the web and the phone. The top line is its title; without one, its
+ * category; without either, "Expense" or "Income". The small line holds the
+ * wallet, the category (unless it is already the top line), "N items", the
+ * cost and the note, in that order, leaving out the empty ones. Transfers
+ * keep the line each list had for them.
+ */
+export function entryLine(
+  t: { kind: string; title?: string | null; items?: ReadonlyArray<unknown> | null; cost_minor?: number | null; note?: string | null },
+  names: { wallet?: string; category?: string },
+): { title: string; details: string[] } {
+  const n = t.items?.length ?? 0;
+  const cost = t.cost_minor ?? 0;
+  return {
+    title: t.title || names.category || (t.kind === 'income' ? 'Income' : 'Expense'),
+    details: [
+      names.wallet ?? '',
+      t.title ? (names.category ?? '') : '',
+      n ? `${n} ${n === 1 ? 'item' : 'items'}` : '',
+      cost > 0 ? `cost ${formatMoney(cost)}` : '',
+      t.note ?? '',
+    ].filter(Boolean),
+  };
+}
+
+/**
+ * Item rows in words, for Sync issues: "fare ₱25.00, food ₱150.00". No rows
+ * (null, missing or an empty list) reads "(empty)", like any empty value
+ * there; anything else that is not a list of rows is shown as text.
+ */
+export function itemsText(value: unknown): string {
+  if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) return '(empty)';
+  if (!Array.isArray(value)) return String(value);
+  return value
+    .map((i: { name?: unknown; amount_minor?: unknown }) =>
+      typeof i?.amount_minor === 'number' ? `${String(i.name ?? '')} ${formatMoney(i.amount_minor)}` : String(i?.name ?? ''),
+    )
+    .join(', ');
 }
 
 /** What a day header needs from an entry. */
@@ -63,7 +106,7 @@ export function dayNet(rows: readonly DayEntry[], walletId?: string): number | n
     return exactSum(
       rows.map((t) => {
         const amount = t.kind === 'income' ? t.amount_minor : t.kind === 'expense' ? -t.amount_minor : 0;
-        const cost = !walletId || t.wallet_id === walletId ? t.cost_minor : 0;
+        const cost = costCounts(t, walletId ?? '') ? t.cost_minor : 0;
         return amount - cost;
       }),
     );

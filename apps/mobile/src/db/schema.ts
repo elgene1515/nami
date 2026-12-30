@@ -69,6 +69,13 @@ export const transactions = sqliteTable(
     // migration stays a plain ADD COLUMN; the shared row schema keeps it at 0
     // or more on this phone, and the server's tx_cost_chk checks every push.
     cost_minor: money('cost_minor').notNull().default(0),
+    // SCHEMA_VERSION 4 (phone migration 0003): an optional title, and the item
+    // rows as JSON text ([{ name, amount_minor }], null = none). Plain ADD
+    // COLUMNs again, no CHECKs (see cost_minor); the shared row schema keeps the
+    // rules on this phone (expense and income only, items add up to the
+    // amount), and the server's CHECKs and contract check every push.
+    title: text('title'),
+    items: text('items', { mode: 'json' }).$type<Array<{ name: string; amount_minor: number }> | null>(),
   },
   (t) => [
     check('tx_kind_chk', sql`${t.kind} in ('expense','income','transfer')`),

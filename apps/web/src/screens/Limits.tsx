@@ -1,8 +1,9 @@
 // Stage 5: spending limits on the web. The bars show on Home (a click opens
-// Transactions) and in Transactions, where limits are added, edited and
-// deleted. Spending = expense amounts plus every cost (fee); weeks run Monday
-// to Sunday. The API counts the spending (GET /api/spending-limits) with the
-// same rules as packages/shared/src/limits.ts, which the phone uses.
+// Transactions with Charts open) and first in Transactions' Charts (since
+// 2026-12-28), where limits are added, edited and deleted. Spending = expense
+// amounts plus every cost (fee); weeks run Monday to Sunday. The API counts
+// the spending (GET /api/spending-limits) with the same rules as
+// packages/shared/src/limits.ts, which the phone uses.
 import { PERIOD_LABEL, WEEK_START_TEXT, limitDetail, limitProgress, limitTitle, todayLocal, type SpendingPeriod } from '@nami/shared';
 import { useMemo, useState, type FormEvent } from 'react';
 import type { Category, SpendingLimit } from '../api/types';
@@ -26,9 +27,10 @@ function namesOf(categories: readonly Category[]): Map<string, string> {
 /**
  * The limit bars in a card. `editable` (Transactions): "Add limit", and a
  * click opens the limit. Otherwise (Home) a click calls `onOpen`, and nothing
- * shows while there are no limits.
+ * shows while there are no limits. `note` is said after the usual one
+ * (Transactions: the limits do not follow its filters).
  */
-export function LimitsSection({ editable, onOpen, className }: { editable?: boolean; onOpen?: () => void; className?: string }) {
+export function LimitsSection({ editable, onOpen, className, note }: { editable?: boolean; onOpen?: () => void; className?: string; note?: string }) {
   const { api } = useApp();
   const today = todayLocal();
   const loaded = useLoad(() => Promise.all([api.spendingLimits(today), api.categories()]), [today]);
@@ -47,7 +49,7 @@ export function LimitsSection({ editable, onOpen, className }: { editable?: bool
           </button>
         ) : null}
       </div>
-      <p className="muted small">{LIMIT_NOTE}</p>
+      <p className="muted small">{note ? `${LIMIT_NOTE} ${note}` : LIMIT_NOTE}</p>
       <Loading error={loaded.error} loading={loaded.loading && !loaded.data} />
       {loaded.data && progress.length === 0 ? (
         <p className="muted small">No limits yet. Add one to watch your spending per day, week, month, year or between two dates.</p>

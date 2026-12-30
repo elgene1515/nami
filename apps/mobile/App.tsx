@@ -12,7 +12,7 @@ import { menuPages } from './src/state/menu';
 import { NavProvider, useNav, type Route, type Tab } from './src/state/nav';
 import { CategoriesScreen } from './src/screens/Categories';
 import { HomeScreen } from './src/screens/Home';
-import { LoanDetailScreen, LoansScreen } from './src/screens/Loans';
+import { LoanDetailScreen, LoanPersonScreen, LoansScreen } from './src/screens/Loans';
 import { SettingsScreen } from './src/screens/Settings';
 import { SignInScreen } from './src/screens/SignIn';
 import { StashDetailScreen, StashesScreen } from './src/screens/Stashes';
@@ -84,8 +84,10 @@ function screenFor(tab: Tab, top: Route | undefined): ReactNode {
         return <StashDetailScreen id={top.id} />;
       case 'loan':
         return <LoanDetailScreen id={top.id} />;
+      case 'loanPerson':
+        return <LoanPersonScreen direction={top.direction} counterparty={top.counterparty} />;
       case 'allTransactions':
-        return <AllTransactionsScreen period={top.period} query={top.query} />;
+        return <AllTransactionsScreen period={top.period} query={top.query} walletId={top.walletId} kind={top.kind} />;
     }
   }
   switch (tab) {

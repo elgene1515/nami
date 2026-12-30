@@ -1,7 +1,7 @@
 // The conflict decision (03-sync.md, section 9) as a pure function.
 // The server runs it for every mutation; tests run it for every rule.
 import type { Entity } from '../entities';
-import { DATA_FIELDS, META_FIELDS, SET_OR_NOT_FIELDS, isDisplayField, mFields } from './fields';
+import { DATA_FIELDS, META_FIELDS, SET_OR_NOT_FIELDS, isDisplayField, mFields, withGroupFields } from './fields';
 
 export const MUTATION_OPS = ['create', 'update', 'delete'] as const;
 export type MutationOp = (typeof MUTATION_OPS)[number];
@@ -20,12 +20,31 @@ export type Decision =
 
 type Values = Readonly<Record<string, unknown>>;
 
-/** Field comparison used everywhere: undefined counts as null; deleted_at/archived_at compare as set-or-not. */
+/**
+ * Field comparison used everywhere: undefined counts as null; deleted_at/archived_at compare as set-or-not.
+ * A list (SCHEMA_VERSION 4: a transaction's items) is compared by its content, in order; the keys of
+ * each row in any order (jsonb on the server sorts them).
+ */
 export function sameValue(field: string, a: unknown, b: unknown): boolean {
   const x = a === undefined ? null : a;
   const y = b === undefined ? null : b;
   if (SET_OR_NOT_FIELDS.has(field)) return (x === null) === (y === null);
-  return x === y;
+  return sameJson(x, y);
+}
+
+const hasOwn = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+
+/** Plain values by ===; arrays item by item; objects key by key. */
+function sameJson(x: unknown, y: unknown): boolean {
+  if (x === y) return true;
+  if (typeof x !== 'object' || typeof y !== 'object' || x === null || y === null) return false;
+  if (Array.isArray(x) || Array.isArray(y)) {
+    return Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((v, i) => sameJson(v, y[i]));
+  }
+  const a = x as Record<string, unknown>;
+  const b = y as Record<string, unknown>;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => hasOwn(b, k) && sameJson(a[k], b[k]));
 }
 
 /** The device's expectation for one field; a missing expectation never matches. */
@@ -38,7 +57,7 @@ function expectationHolds(field: string, current: unknown, expect: Values | null
  * Decides what the server does with one mutation.
  * @param cur    the row as the server has it now (wire form), or null if it does not exist
  * @param set    the values the mutation wants
- * @param expect the values the device last saw (update: changed fields; delete: all M fields)
+ * @param expect the values the device last saw (update: changed fields and the rest of their groups; delete: all M fields)
  */
 export function decide(
   entity: Entity,
@@ -81,6 +100,16 @@ export function decide(
   const clashing = differing.filter(
     (f) => !isDisplayField(entity, f) && !expectationHolds(f, cur[f], expect),
   );
+  // FIELD_GROUPS (SCHEMA_VERSION 4): a field of a group this update changes but
+  // does not send (the items when only the amount changes, or the other way
+  // round) must still be as the device saw it. Devices always expect the whole
+  // group, cleanMutation requires it, and the server fills it in for a change an
+  // older app queued (push.ts, withAddedFieldDefaults); a bare decide() call
+  // without that expectation is checked as before.
+  for (const f of withGroupFields(entity, differing)) {
+    if (hasOwn(set, f) || !expect || !hasOwn(expect, f)) continue;
+    if (!expectationHolds(f, cur[f], expect)) clashing.push(f);
+  }
   if (clashing.length) return { kind: 'conflict', reason: 'edit_edit', fields: clashing };
   return { kind: 'apply', fields: differing };
 }

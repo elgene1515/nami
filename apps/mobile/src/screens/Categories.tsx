@@ -94,7 +94,7 @@ function CategorySheet({ category: shown, kind, onClose }: { category: LocalRow 
       <Gap />
       <Actions>
         <Button title="Save" onPress={save} />
-        {category ? <Button title={category.archived_at ? 'Unarchive' : 'Archive'} kind="secondary" onPress={archive} /> : null}
+        {category ? <Button title={category.archived_at ? 'Bring back' : 'Archive'} kind="secondary" onPress={archive} /> : null}
         {category && !deleting ? <Button title="Delete..." kind="danger" onPress={() => setDeleting(true)} /> : null}
       </Actions>
       {category && deleting ? (

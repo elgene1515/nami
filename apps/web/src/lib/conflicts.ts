@@ -6,6 +6,7 @@ import {
   buildDelete,
   buildRestore,
   buildUpdate,
+  withWholeGroups,
   type Entity,
   type MutationBody,
   type PushResult,
@@ -82,15 +83,17 @@ export const CHOICES: Record<ConflictReason, { title: string; mine: string; thei
 /**
  * "Keep mine": a new, normal mutation whose expect is the server's current
  * values, so it applies (unless the record changed yet again, which gives a
- * fresh conflict). null when there is nothing left to send.
+ * fresh conflict). null when there is nothing left to send. A transaction's
+ * amount and items go as a pair, also from an issue an older version of this
+ * page saved with the amount only (withWholeGroups).
  */
 export function resolveKeepMine(c: WebConflict, now: string): MutationBody | null {
   if (!c.server) return null;
   switch (c.reason) {
     case 'edit_edit':
-      return buildUpdate(c.entity, c.server, c.mine, now);
+      return buildUpdate(c.entity, c.server, withWholeGroups(c.entity, c.mine), now);
     case 'edit_deleted':
-      return buildRestore(c.entity, c.server, now, c.mine);
+      return buildRestore(c.entity, c.server, now, withWholeGroups(c.entity, c.mine));
     case 'delete_edited':
       return buildDelete(c.entity, c.server, now);
     case 'has_children':

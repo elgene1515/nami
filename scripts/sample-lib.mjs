@@ -15,7 +15,7 @@ export const SAMPLE_DAYS = 10;
 /** The protocol's largest push (packages/shared, MAX_BATCH). */
 export const PUSH_BATCH = 100;
 /** The protocol version the script speaks (packages/shared, SCHEMA_VERSION). */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** The device's local date, `offset` days from today ("2026-12-26"). */
 export function localDate(now, offset = 0) {
@@ -105,6 +105,9 @@ export function planSamples({ now, userId, walletId, expenseCategories, incomeCa
       cost_minor: cost,
       occurred_on: localDate(now, -day),
       note: `${SAMPLE_PREFIX} ${note}`,
+      // SCHEMA_VERSION 4: samples have no title and no item rows.
+      title: null,
+      items: null,
     };
   }
 }
@@ -126,9 +129,9 @@ export function isSample(row) {
   return typeof row.note === 'string' && row.note.startsWith(SAMPLE_PREFIX) && !row.deleted_at;
 }
 
-const TRANSACTION_FIELDS = ['user_id', 'created_at', 'updated_at', 'deleted_at', 'kind', 'wallet_id', 'to_wallet_id', 'category_id', 'amount_minor', 'cost_minor', 'occurred_on', 'note'];
+const TRANSACTION_FIELDS = ['user_id', 'created_at', 'updated_at', 'deleted_at', 'kind', 'wallet_id', 'to_wallet_id', 'category_id', 'amount_minor', 'cost_minor', 'occurred_on', 'note', 'title', 'items'];
 /** What a delete must name as it saw it (every data field; deleted_at null), as the apps send. */
-const EXPECT_FIELDS = ['kind', 'wallet_id', 'to_wallet_id', 'category_id', 'amount_minor', 'cost_minor', 'occurred_on', 'note', 'deleted_at'];
+const EXPECT_FIELDS = ['kind', 'wallet_id', 'to_wallet_id', 'category_id', 'amount_minor', 'cost_minor', 'occurred_on', 'note', 'title', 'items', 'deleted_at'];
 
 /** A create per row, as the apps send them (expect null). */
 export function createMutations(rows, newId = randomUUID) {

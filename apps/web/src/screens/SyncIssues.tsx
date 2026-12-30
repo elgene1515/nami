@@ -1,6 +1,6 @@
 // Sync issues: saves from this browser that clashed with a change made on
 // another device. Each one offers the two choices of 03-sync.md, section 9.
-import { nowIso } from '@nami/shared';
+import { itemsText, nowIso } from '@nami/shared';
 import { useState } from 'react';
 import { useApp, useConflicts, useLoad, errorText } from '../context';
 import { CHOICES, keepMine as sendKeepMine, type WebConflict } from '../lib/conflicts';
@@ -25,6 +25,7 @@ export function showValue(field: string, value: unknown, names?: Map<string, str
   if (typeof value === 'number' && field.endsWith('_minor')) return peso(value);
   if (field === 'deleted_at' || field === 'archived_at') return 'yes';
   if (typeof value === 'string' && /_on$/.test(field)) return day(value);
+  if (field === 'items') return itemsText(value); // a transaction's item rows (2026-12-28)
   return String(value);
 }
 
@@ -33,7 +34,7 @@ const fieldLabel = (f: string) => f.replace(/_minor$/, '').replace(/_id$/, '').r
 function describe(c: WebConflict): string {
   const s = c.server;
   if (!s) return '';
-  const name = (s.name ?? s.counterparty_name ?? s.note ?? '') as string;
+  const name = (s.name ?? s.counterparty_name ?? s.title ?? s.note ?? '') as string;
   const amount = typeof s.amount_minor === 'number' ? peso(s.amount_minor) : '';
   return [name, amount].filter(Boolean).join(' · ');
 }

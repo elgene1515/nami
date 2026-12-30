@@ -27,6 +27,7 @@ import { ApiRequestError, type NamiApi } from '../api/client';
 import type { Session } from '../api/session';
 import { errorText } from '../context';
 import { Wordmark } from '../logo';
+import { PasswordInput } from '../password';
 import { Field, Notice, Segmented } from '../ui';
 
 type Step =
@@ -228,16 +229,16 @@ function SignIn({ api, identifier: start, go, onSignedIn }: { api: NamiApi; iden
           setSecret('');
         }}
       />
+      {/* The keys make each box a new one, so switching starts hidden again. */}
       {mode === 'password' ? (
-        <Field label="Password">
-          {(id) => <input id={id} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="current-password" />}
+        <Field key="password" label="Password">
+          {(id) => <PasswordInput id={id} value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="current-password" />}
         </Field>
       ) : (
-        <Field label="PIN" hint="The 6-digit PIN you set up after signing up. 5 wrong PINs lock it until you sign in with your password.">
+        <Field key="pin" label="PIN" hint="The 6-digit PIN you set up after signing up. 5 wrong PINs lock it until you sign in with your password.">
           {(id) => (
-            <input
+            <PasswordInput
               id={id}
-              type="password"
               inputMode="numeric"
               maxLength={6}
               value={secret}
@@ -358,10 +359,10 @@ function Register({ api, email, go }: { api: NamiApi; email?: string; go: (s: St
           {(id) => <input id={id} value={form.username} onChange={(e) => set({ username: e.target.value })} autoComplete="username" autoCapitalize="none" spellCheck={false} />}
         </Field>
         <Field label="Password" error={errors.password} hint="At least 8 characters, with a letter and a digit.">
-          {(id) => <input id={id} type="password" value={form.password} onChange={(e) => set({ password: e.target.value })} autoComplete="new-password" />}
+          {(id) => <PasswordInput id={id} value={form.password} onChange={(e) => set({ password: e.target.value })} autoComplete="new-password" />}
         </Field>
         <Field label="Password again" error={errors.confirm}>
-          {(id) => <input id={id} type="password" value={form.confirm} onChange={(e) => set({ confirm: e.target.value })} autoComplete="new-password" />}
+          {(id) => <PasswordInput id={id} value={form.confirm} onChange={(e) => set({ confirm: e.target.value })} autoComplete="new-password" />}
         </Field>
       </div>
       <h3 className="panel-subtitle">Personal details</h3>
@@ -438,7 +439,7 @@ function Verify({ api, step, go }: { api: NamiApi; step: Extract<Step, { name: '
       </Field>
       {step.password === undefined ? (
         <Field label="Your password" hint="The one you chose when you signed up.">
-          {(id) => <input id={id} type="password" value={typedPassword} onChange={(e) => setTypedPassword(e.target.value)} autoComplete="current-password" />}
+          {(id) => <PasswordInput id={id} value={typedPassword} onChange={(e) => setTypedPassword(e.target.value)} autoComplete="current-password" />}
         </Field>
       ) : null}
       {b.error ? <Notice kind="error">{b.error}</Notice> : null}
@@ -555,10 +556,10 @@ function Reset({ api, step, go, onSignedIn }: { api: NamiApi; step: Extract<Step
         )}
       </Field>
       <Field label="New password" error={errors.password} hint="At least 8 characters, with a letter and a digit.">
-        {(id) => <input id={id} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />}
+        {(id) => <PasswordInput id={id} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />}
       </Field>
       <Field label="New password again" error={errors.confirm}>
-        {(id) => <input id={id} type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />}
+        {(id) => <PasswordInput id={id} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />}
       </Field>
       {b.error ? <Notice kind="error">{b.error}</Notice> : null}
       {info ? <Notice kind="info">{info}</Notice> : null}
@@ -596,12 +597,12 @@ export function PinFields({
     <div className="form-grid">
       <Field label="New PIN (6 digits)" error={errors.pin} hint="Not 111111 or 123456.">
         {(id) => (
-          <input id={id} type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} autoComplete="off" className="pin-input" />
+          <PasswordInput id={id} inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} autoComplete="off" className="pin-input" />
         )}
       </Field>
       <Field label="PIN again" error={errors.confirm}>
         {(id) => (
-          <input id={id} type="password" inputMode="numeric" maxLength={6} value={confirm} onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ''))} autoComplete="off" className="pin-input" />
+          <PasswordInput id={id} inputMode="numeric" maxLength={6} value={confirm} onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ''))} autoComplete="off" className="pin-input" />
         )}
       </Field>
     </div>
@@ -651,7 +652,7 @@ function PinOffer({ api, step, onDone }: { api: NamiApi; step: Extract<Step, { n
       </p>
       {askPassword ? (
         <Field label="Your password" error={errors.password}>
-          {(id) => <input id={id} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />}
+          {(id) => <PasswordInput id={id} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />}
         </Field>
       ) : null}
       <PinFields pin={pin} confirm={confirm} setPin={setPinText} setConfirm={setConfirm} errors={errors} />

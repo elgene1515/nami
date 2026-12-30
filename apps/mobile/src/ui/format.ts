@@ -1,5 +1,5 @@
 // Display helpers, the same words as the web (apps/web/src/lib/format.ts).
-import { formatMoney } from '@nami/shared';
+import { formatMoney, itemsText, monthLabel, periodRange, type Period } from '@nami/shared';
 import type { EntryKind, LoanDirection, WalletKind } from '@nami/shared/forms';
 
 export const peso = (minor: number): string => formatMoney(minor);
@@ -12,6 +12,32 @@ export function day(iso: string | null | undefined): string {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
   if (!y || !m || !d || m > 12) return iso;
   return `${MONTHS[m - 1]} ${d}, ${y}`;
+}
+
+/** The date stepper's title (Activity, the Loans list): "2026", "December 2026", "Dec 22, 2026"; '' for All and Range. */
+export function periodTitle(p: Period): string {
+  if (p.mode === 'year') return p.year ?? '';
+  if (p.mode === 'month' && p.month) return monthLabel(p.month, true);
+  if (p.mode === 'day') return day(p.day ?? '');
+  return '';
+}
+
+/**
+ * The dates Activity's totals cover (2026-12-28), in the stepper's words: a
+ * year, month or day as periodTitle says it; a range as "Dec 1, 2026 to
+ * Dec 31, 2026", "From Dec 1, 2026" or "Up to Dec 31, 2026"; else "All time".
+ * '' while the dates are wrong (the filter card says why).
+ */
+export function totalsDates(p: Period): string {
+  const range = periodRange(p);
+  if (!range.ok) return '';
+  if (p.mode === 'all') return 'All time';
+  if (p.mode !== 'range') return periodTitle(p);
+  const { from, to } = range;
+  if (from && to) return from === to ? day(from) : `${day(from)} to ${day(to)}`;
+  if (from) return `From ${day(from)}`;
+  if (to) return `Up to ${day(to)}`;
+  return 'All time';
 }
 
 /** An ISO time as local "Dec 22, 2026 1:05 PM". */
@@ -74,6 +100,7 @@ export function showValue(field: string, value: unknown, names?: ReadonlyMap<str
   if (typeof value === 'number' && field.endsWith('_minor')) return peso(value);
   if (field === 'deleted_at' || field === 'archived_at') return 'yes';
   if (typeof value === 'string' && /_on$/.test(field)) return day(value);
+  if (field === 'items') return itemsText(value); // a transaction's item rows (2026-12-28)
   return String(value);
 }
 

@@ -1,0 +1,12 @@
+{
+  "cli": { "appVersionSource": "local" },
+  "build": {
+    "home": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_NO_TELEMETRY": "1"
+      }
+    }
+  }
+}

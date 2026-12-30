@@ -91,7 +91,7 @@ describe('the server checks the number, and older apps still sync', () => {
   // refuses versions 1 and 2 with 426 ("Please update the app"), whatever
   // MIN_SCHEMA_VERSION says (OLDEST_SAFE_SCHEMA_VERSION).
   it('an app at schema version 1 or 2 is asked to update (stage 5), for push and pull', async () => {
-    expect(SCHEMA_VERSION).toBe(3);
+    expect(SCHEMA_VERSION).toBe(4); // 4 since 2026-12-28 (transaction title and items); 3 is refused too
     const user = await signIn(server, email());
     const old = new Device(server, user);
     const row = rows.wallet(user.userId, { name: 'Old app' });

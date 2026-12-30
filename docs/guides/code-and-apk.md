@@ -5,14 +5,15 @@ as a plan, not as checked steps. You make every change yourself: the office
 changed no code.
 
 - "(see Wasmer notes)" marks a step that depends on the host. The answers
-  are in `docs/deploy/wasmer-notes.md`.
+  are in `docs/guides/wasmer-notes.md`.
 - "(to verify)" marks something I could not confirm from Nami's code.
 - File and line numbers are as of 2026-12-23 (stage 5). Check that the
   "before" text matches before you change anything.
 
 Order: part 1 (code), part 2 (test on the PC), part 3 (GitHub), part 4
 (email), part 5 (APK), part 6 (first sign-in). Part 3 must come before
-part 5, because the cloud build uploads what git tracks.
+part 5, because the cloud build uploads from the git root and leaves out
+what `.gitignore` lists.
 
 ---
 
@@ -349,7 +350,7 @@ part 5, because the cloud build uploads what git tracks.
 
   Do this only with all tests passing again, and ideally after Garp's
   review. The code comment (line 3) planned this driver for "the Supabase
-  move" (docs/04, section 3).
+  move" (docs/design/04, section 3).
 
 - [ ] **1.7 How the host starts the API.**
   On the PC, `npm run api` runs `tsx src/server.ts` (apps/api/package.json,
@@ -506,15 +507,29 @@ in when you build the web app (step 1.4).
 
 ## 5. The phone APK from Expo's cloud build (EAS)
 
-This needs an Expo account. Expo's servers get the app's code (only
-`apps/mobile`'s build, from the files git tracks) and build the APK.
+This needs an Expo account. Expo's servers get the whole Nami folder, not
+only `apps/mobile`: everything from the git root (the root `package.json`
+and `package-lock.json`, `packages/shared`, `apps/api`, `apps/web`,
+`apps/mobile` and `docs`), and build the APK there. `node_modules` is never
+uploaded, and `.gitignore` keeps `.env`, `.data`, `dev-outbox`, `android/`
+and the keystores out.
 
-- [ ] **5.1 Git first.** Do part 3 first. With git, EAS uploads only the
-  files git tracks, so `.gitignore` keeps `.env`, `.data` and the keys out,
-  and you need neither `.easignore` nor `EAS_NO_VCS`. Without git, EAS
+- [ ] **5.1 Git first.** Do part 3 first: the Nami folder must be a git
+  repository that starts at the Nami folder itself. Check it in the Nami
+  folder with `git rev-parse --show-toplevel`: it must print your Nami
+  folder (with forward slashes).
+  By default EAS uploads your current files, including changes you haven't
+  committed and new files git doesn't track yet, and leaves out only what
+  `.gitignore` lists. So `.gitignore` keeps `.env`, `.data` and the keys
+  out, and you need neither `.easignore` nor `EAS_NO_VCS`. Without git, EAS
   would need `EAS_NO_VCS=1` and an `.easignore` file listing the same
-  things as `.gitignore`. Commit your changes before every build: EAS
-  builds the committed state (to verify: uncommitted changes).
+  things as `.gitignore`. To build only your last commit instead, add
+  `"requireCommit": true` to the `"cli"` block of `apps/mobile/eas.json`
+  (the file from step 5.4).
+  Before you download any key (step 5.8), add `credentials.json` to
+  `.gitignore`: the download writes the key passwords into that file.
+  The full setup (git, the Expo account, `credentials.json`) is in the
+  cloud guide, [part 1](apk-cloud-build/guide.md#1-one-time-setup).
 
 - [ ] **5.2 Leave out the plain-http plugin for the online build.** Online,
   the API is https, so the build must not allow plain http
@@ -562,7 +577,24 @@ This needs an Expo account. Expo's servers get the app's code (only
   Expo builds `EXPO_PUBLIC_` settings into the app, so never put a secret
   there.
 
-- [ ] **5.4 `apps/mobile/eas.json`** (new file):
+- [ ] **5.4 `apps/mobile/eas.json`, the `online` profile.** If you built
+  with the cloud guide, `apps/mobile/eas.json` already exists with its
+  `home` profile: don't make a new file. Add only this `online` block inside
+  `"build"`, next to `home`, with a comma between the two blocks:
+
+  ```json
+  "online": {
+    "distribution": "internal",
+    "android": { "buildType": "apk" },
+    "env": {
+      "NAMI_ONLINE": "1",
+      "EXPO_PUBLIC_API_URL": "https://<your-app-address>",
+      "EXPO_NO_TELEMETRY": "1"
+    }
+  }
+  ```
+
+  Otherwise, make the file new, with the whole content:
 
   ```json
   {
@@ -583,14 +615,23 @@ This needs an Expo account. Expo's servers get the app's code (only
 
   `appVersionSource: local` keeps `version` and `versionCode` from
   `app.json`. Raise `android.versionCode` to 3 before this build (README,
-  "Update it later").
+  "Update it later"). Since 2026-12-29 it is already 3 (version `0.6.0`:
+  the title and items update needs a new APK that installs over the stage 5
+  one), so raise it to 4 before this build.
+  `apps/mobile/test/polish-phone.test.ts` checks the exact `version` and
+  `versionCode`: change them there too, or `npm test` fails.
 
 - [ ] **5.5 The EAS tool and sign-in.** This is the only global install in
-  this guide.
+  this guide. Install it from your user folder (`cd ~`), not the Nami
+  folder: Nami's `.npmrc` has a `before=` date that would hold the tool
+  back to an old version. Then go back to the Nami folder with your own
+  path (`C:\dev\Nami` below is an example) and open `apps\mobile`.
 
   ```powershell
+  cd ~
   npm install -g eas-cli
   $env:EXPO_NO_TELEMETRY = '1'
+  cd "C:\dev\Nami"
   cd apps\mobile
   eas login
   ```
@@ -603,7 +644,8 @@ This needs an Expo account. Expo's servers get the app's code (only
 
   The first time, it offers to link the project to your Expo account and
   to make a signing key: say yes to both. Linking writes a project ID into
-  `app.json`; commit that change. (to verify)
+  `app.json`. Keep that change, and commit it with your next commit: later
+  builds read it from the file.
 
   You should see: a link to the build page, and later the finished APK.
 
@@ -611,7 +653,7 @@ This needs an Expo account. Expo's servers get the app's code (only
   download the APK, and allow installs from the browser when Android asks.
 
 - [ ] **5.8 Keep the app ID and back up the key.** Keep `local.nami.app` as it
-  is (docs/04, section 6).
+  is (docs/design/04, section 6).
   - Back up the cloud key: `eas credentials`, then Android, then download
     the keystore. Keep it like the home key (home guide, step 6.5).
   - The cloud APK is signed with another key than an APK you built at home.
@@ -635,9 +677,9 @@ This needs an Expo account. Expo's servers get the app's code (only
   (Settings, "Server address"), it asks you to sign in again. After you sign
   in, it says "The server database was reset or replaced". Choose "Download
   fresh".
-- [ ] **6.4 Start clean (D12).** As decided in docs/04 (section 3, step 7,
-  2026-12-22), the home data stays on the home PC and is not copied
-  online. Phones choose "download fresh".
+- [ ] **6.4 Start clean (D12).** As decided in docs/design/04 (section 3,
+  step 7, 2026-12-22), the home data stays on the home PC and is not
+  copied online. Phones choose "download fresh".
 - [ ] **6.5 Backups.** Use the backup that Wasmer's managed PostgreSQL
   offers (see Wasmer notes). Check that one exists before you rely on the
   online copy.

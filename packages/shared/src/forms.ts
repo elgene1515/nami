@@ -6,7 +6,12 @@ import { isCalendarDate } from './dates';
 import {
   ACCOUNT_NUMBER_MAX,
   ACCOUNT_NUMBER_RE,
+  ITEM_NAME_MAX,
+  MAX_ITEMS,
   NUMBERED_WALLET_KINDS,
+  TITLE_MAX,
+  itemsTotal,
+  type TransactionItem,
   type CATEGORY_KINDS,
   type LOAN_DIRECTIONS,
   type LOAN_ENTRY_KINDS,
@@ -165,6 +170,12 @@ export function categoryValues(f: CategoryForm): FormResult {
 
 // ---- transactions ---------------------------------------------------------------
 
+/** SCHEMA_VERSION 4: one item row as typed: what it was for, and its amount ("150", "25.50"). */
+export interface ItemForm {
+  name: string;
+  amount: string;
+}
+
 export interface TransactionForm {
   kind: TransactionKind;
   wallet_id: string;
@@ -175,6 +186,10 @@ export interface TransactionForm {
   cost?: string;
   occurred_on: string;
   note: string;
+  /** SCHEMA_VERSION 4: an optional title (expense and income; a transfer has none). */
+  title?: string;
+  /** SCHEMA_VERSION 4: item rows (expense and income). With any, the amount is their total and is not typed. */
+  items?: ItemForm[];
 }
 
 export const emptyTransactionForm = (today: string, walletId = ''): TransactionForm => ({
@@ -186,6 +201,8 @@ export const emptyTransactionForm = (today: string, walletId = ''): TransactionF
   cost: '',
   occurred_on: today,
   note: '',
+  title: '',
+  items: [],
 });
 
 export function transactionToForm(t: {
@@ -197,6 +214,8 @@ export function transactionToForm(t: {
   cost_minor?: number | null;
   occurred_on: string;
   note: string | null;
+  title?: string | null;
+  items?: ReadonlyArray<TransactionItem> | null;
 }): TransactionForm {
   return {
     kind: t.kind,
@@ -206,8 +225,126 @@ export function transactionToForm(t: {
     amount: minorToInput(t.amount_minor),
     cost: t.cost_minor ? minorToInput(t.cost_minor) : '',
     occurred_on: t.occurred_on,
+    // An older entry opens with its note as before; nothing moves into the title.
     note: t.note ?? '',
+    title: t.title ?? '',
+    // Only a list opens as rows (defensive: a phone row's items are parsed JSON text).
+    items: (Array.isArray(t.items) ? t.items : []).map((i) => ({ name: i.name, amount: minorToInput(i.amount_minor) })),
   };
+}
+
+/** Whether the form has item rows: then Amount shows their total and cannot be typed. */
+export const hasItems = (f: Pick<TransactionForm, 'items'>): boolean => (f.items?.length ?? 0) > 0;
+
+/** What the Amount field says while it shows the items' total (web and phone). */
+export const ITEMS_TOTAL_HINT = 'The total of the items. Remove every item to type the amount yourself.';
+
+/**
+ * The items' total as the Amount field shows it ("550.00"): every row whose
+ * amount reads as more than 0 (Save marks the others). '' when none reads or
+ * the total is too large.
+ */
+export function itemsTotalText(items: readonly ItemForm[]): string {
+  const amounts: Array<{ amount_minor: number }> = [];
+  for (const i of items) {
+    try {
+      const n = parseMoney(i.amount);
+      if (n > 0) amounts.push({ amount_minor: n });
+    } catch {
+      // not an amount yet: marked on Save
+    }
+  }
+  if (!amounts.length) return '';
+  const total = itemsTotal(amounts);
+  return total === null ? '' : minorToInput(total);
+}
+
+/** The text the Amount field shows: the items' total while there are items, else what was typed. */
+export const amountShown = (f: TransactionForm): string => (hasItems(f) ? itemsTotalText(f.items ?? []) : f.amount);
+
+/** Adds an empty item row at the end ("+ Add item"); at most MAX_ITEMS rows. */
+export function addItem(f: TransactionForm): TransactionForm {
+  const items = f.items ?? [];
+  return items.length >= MAX_ITEMS ? f : { ...f, items: [...items, { name: '', amount: '' }] };
+}
+
+/** Changes item row `i`. */
+export function setItem(f: TransactionForm, i: number, patch: Partial<ItemForm>): TransactionForm {
+  return { ...f, items: (f.items ?? []).map((row, j) => (j === i ? { ...row, ...patch } : row)) };
+}
+
+/**
+ * Removes item row `i`. Removing the last one makes Amount typeable again with
+ * the items' total still in it (or what it had, when no row's amount read).
+ */
+export function removeItem(f: TransactionForm, i: number): TransactionForm {
+  const items = (f.items ?? []).filter((_, j) => j !== i);
+  if (items.length) return { ...f, items };
+  return { ...f, items: [], amount: itemsTotalText(f.items ?? []) || f.amount };
+}
+
+/**
+ * The form's messages after item row `i` is removed (with removeItem): that
+ * row's messages go, the later rows' move up with their rows, and the list's
+ * own message ("At most 50 items", "add up to too much") goes until the next
+ * Save checks again. So no message stays under a row it is not about
+ * (Garp's check, N1). Returns a copy.
+ */
+export function removeItemErrors(errors: Readonly<FieldErrors>, i: number): FieldErrors {
+  const out: FieldErrors = {};
+  for (const [key, message] of Object.entries(errors)) {
+    const row = /^items\.(\d+)\.(.+)$/.exec(key);
+    if (!row) {
+      if (key !== 'items') out[key] = message;
+      continue;
+    }
+    const j = Number(row[1]);
+    if (j < i) out[key] = message;
+    else if (j > i) out[`items.${j - 1}.${row[2]}`] = message;
+  }
+  return out;
+}
+
+/**
+ * The form after picking another kind. A transfer has no title and no items:
+ * both are cleared (Amount keeps the items' total), as the category is. Each
+ * screen still clears the category its own way, as before.
+ */
+export function transactionKindChange(f: TransactionForm, kind: TransactionKind): TransactionForm {
+  if (kind !== 'transfer') return { ...f, kind };
+  return { ...f, kind, title: '', items: [], amount: amountShown(f) || f.amount };
+}
+
+function optionalTitle(value: string | undefined, errors: FieldErrors): string | null {
+  const v = (value ?? '').trim();
+  if (v.length > TITLE_MAX) errors.title = `At most ${TITLE_MAX} characters`;
+  return v === '' ? null : v;
+}
+
+/**
+ * Item rows to values (null without rows). A problem is marked on its row
+ * (`items.<n>.name`, `items.<n>.amount`) or on the whole list (`items`).
+ * `total` is undefined while any row is wrong.
+ */
+function itemValues(rows: readonly ItemForm[], errors: FieldErrors): { items: TransactionItem[]; total: number | undefined } | null {
+  if (rows.length === 0) return null;
+  if (rows.length > MAX_ITEMS) errors.items = `At most ${MAX_ITEMS} items`;
+  let ok = rows.length <= MAX_ITEMS;
+  const items = rows.map((r, i) => {
+    const itemName = r.name.trim();
+    if (!itemName) errors[`items.${i}.name`] = 'Enter what it was for';
+    else if (itemName.length > ITEM_NAME_MAX) errors[`items.${i}.name`] = `At most ${ITEM_NAME_MAX} characters`;
+    if (!itemName || itemName.length > ITEM_NAME_MAX) ok = false;
+    let amount: number | null | undefined = undefined;
+    if (r.amount.includes('-')) errors[`items.${i}.amount`] = 'No minus sign: Expense or Income decides it';
+    else amount = money(r.amount, `items.${i}.amount`, 'positive', errors);
+    if (typeof amount !== 'number') ok = false;
+    return { name: itemName, amount_minor: amount as number };
+  });
+  if (!ok) return { items, total: undefined };
+  const total = itemsTotal(items);
+  if (total === null) errors.items = 'The items add up to too much';
+  return { items, total: total ?? undefined };
 }
 
 /**
@@ -224,15 +361,19 @@ export function transactionValues(f: TransactionForm, categoryKind: (id: string)
     const k = categoryKind(f.category_id);
     if (k && k !== f.kind) errors.category_id = `This category is for ${k}`;
   }
+  // SCHEMA_VERSION 4: with item rows the amount is their total (the typed Amount is not used).
+  const rows = transfer ? null : itemValues(f.items ?? [], errors);
   const values = {
     kind: f.kind,
     wallet_id: f.wallet_id,
     to_wallet_id: transfer ? id(f.to_wallet_id) : null,
     category_id: transfer ? null : id(f.category_id),
-    amount_minor: money(f.amount, 'amount', 'positive', errors),
+    amount_minor: rows ? rows.total : money(f.amount, 'amount', 'positive', errors),
     cost_minor: money(f.cost ?? '', 'cost', 'zero-or-more', errors),
     occurred_on: date(f.occurred_on, 'occurred_on', errors),
     note: text(f.note),
+    title: transfer ? null : optionalTitle(f.title, errors),
+    items: rows ? rows.items : null,
   };
   const a = values.amount_minor;
   const c = values.cost_minor;

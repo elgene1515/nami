@@ -42,7 +42,8 @@ export function checkVersionAndDataset(
   datasetId: string | null | undefined,
   opts: { minSchemaVersion: number; datasetId: string },
 ): void {
-  // Stage 5: the floor holds whatever the settings say (an app below 3 drops costs).
+  // Stage 5: the floor holds whatever the settings say (an app below 3 drops
+  // costs; below 4, since 2026-12-28, titles and items).
   if (schemaVersion < Math.max(opts.minSchemaVersion, OLDEST_SAFE_SCHEMA_VERSION)) {
     throw new ApiError(426, 'upgrade_required', 'This app version is too old for the server. Please update the app.');
   }

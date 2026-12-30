@@ -3,7 +3,7 @@
 // from the row as the server has it now, so it applies unless the record
 // changed yet again (then a fresh conflict shows). Nothing about conflicts is
 // stored on the server.
-import { DATA_FIELDS, isEntity, newId, type Entity } from '@nami/shared';
+import { DATA_FIELDS, isEntity, newId, withGroupFields, withWholeGroups, type Entity } from '@nami/shared';
 import { eq } from 'drizzle-orm';
 import { deleteRowForGood, getRow, updateRow } from '../db/rows';
 import { outbox, sync_conflicts } from '../db/schema';
@@ -23,24 +23,42 @@ export const CHOICES: Record<IssueReason, { title: string; mine: string; theirs:
 
 export type Choice = 'mine' | 'theirs';
 
-/** The data fields of "mine" (without deleted_at), for a new update. */
-function dataOf(entity: Entity, mine: Record<string, unknown>): Record<string, unknown> {
+/** Why "Try again" refuses an older app's amount change on an entry that has items now. */
+export const GOT_ITEMS_ELSEWHERE = 'This entry has items now. Discard this change and edit it again.';
+
+/**
+ * The data fields of "mine" (without deleted_at), for a new update. A group
+ * (a transaction's amount and items) goes whole, also from an older app's
+ * "mine" that has the amount only: the missing items are none
+ * (withWholeGroups). That is right once the user has seen the other side
+ * (edit_edit, edit_deleted). "Try again" on a refused change (`retry`) shows
+ * no other side, and another device may have added items since (the issue
+ * took the entry out of the outbox, so a pull brought them in): sending "no
+ * items" would wipe them without a conflict, so that change is refused
+ * instead and the issue stays open (Garp's re-check).
+ */
+function dataOf(entity: Entity, mine: Record<string, unknown>, row: Record<string, unknown>, retry: boolean): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const f of DATA_FIELDS[entity]) if (f !== 'deleted_at' && Object.prototype.hasOwnProperty.call(mine, f)) out[f] = mine[f];
-  return out;
+  if (retry) {
+    for (const f of withGroupFields(entity, Object.keys(out))) {
+      if (!Object.prototype.hasOwnProperty.call(out, f) && row[f] !== null && row[f] !== undefined) throw new SaveError(GOT_ITEMS_ELSEWHERE);
+    }
+  }
+  return withWholeGroups(entity, out);
 }
 
-/** Re-applies what this phone wanted to the row as it is now. */
-function applyMine(db: Q, entity: Entity, id: string, mine: Record<string, unknown>, now: string): void {
+/** Re-applies what this phone wanted to the row as it is now. `retry`: "Try again" on a refused change (see dataOf). */
+function applyMine(db: Q, entity: Entity, id: string, mine: Record<string, unknown>, now: string, retry = false): void {
   const row = getRow(db, entity, id);
   if (!row) throw new SaveError('This record is not on this phone any more.');
   const wantsDeleted = typeof mine.deleted_at === 'string';
   if (wantsDeleted) {
     deleteLocal(db, entity, id, now);
   } else if (row.deleted_at) {
-    restoreLocal(db, entity, id, now, dataOf(entity, mine));
+    restoreLocal(db, entity, id, now, dataOf(entity, mine, row, retry));
   } else {
-    updateLocal(db, entity, id, dataOf(entity, mine), now);
+    updateLocal(db, entity, id, dataOf(entity, mine, row, retry), now);
   }
 }
 
@@ -54,7 +72,7 @@ function tryAgain(db: Q, c: ConflictRecord, entity: Entity, now: string): void {
       .values({ mutation_id: newId(), entity: e.entity, row_id: e.row_id, op: e.op, fields: e.fields, expect: e.expect, created_at: now })
       .run();
   }
-  if (!mainCreated) applyMine(db, entity, c.row_id, c.mine, now);
+  if (!mainCreated) applyMine(db, entity, c.row_id, c.mine, now, true);
 }
 
 /** "Discard" on a refused change: rows that never reached the server go; other held changes go back to what the phone saw before. */

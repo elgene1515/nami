@@ -90,8 +90,8 @@ describe('app.json: icons and the APK', () => {
     expect(app.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it('stage 5 is its own build: version 0.5.0, versionCode 2 (garp-stage5 N1)', () => {
-    expect([app.version, app.android.versionCode]).toEqual(['0.5.0', 2]);
+  it('the finishing round is its own build: version 0.6.0, versionCode 3 (garp-stage5 N1: one build, one number)', () => {
+    expect([app.version, app.android.versionCode]).toEqual(['0.6.0', 3]);
   });
 
   it('the icons exist at the sizes Expo wants, in the logo colours', () => {

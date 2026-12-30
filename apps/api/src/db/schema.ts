@@ -1,4 +1,4 @@
-// Server schema (PostgreSQL, Drizzle pg-core), see docs/02-schema.md.
+// Server schema (PostgreSQL, Drizzle pg-core), see docs/design/02-schema.md.
 // Property names are the column names (snake_case), which are also the wire
 // names, so rows go to and from JSON without any renaming.
 //
@@ -30,6 +30,9 @@ export const WALLET_KINDS = ['cash', 'bank', 'ewallet', 'credit', 'other'] as co
 export const ACCOUNT_NUMBER_MAX = 40;
 export const CATEGORY_KINDS = ['expense', 'income'] as const;
 export const TRANSACTION_KINDS = ['expense', 'income', 'transfer'] as const;
+/** Migration 0007: longest transaction title and most item rows (same as TITLE_MAX and MAX_ITEMS in the shared contract). */
+export const TITLE_MAX = 100;
+export const MAX_ITEMS = 50;
 export const STASH_MOVEMENT_KINDS = ['allocate', 'withdraw'] as const;
 export const LOAN_DIRECTIONS = ['lent', 'borrowed'] as const;
 export const LOAN_ENTRY_KINDS = ['payment', 'charge', 'writeoff'] as const;
@@ -184,6 +187,11 @@ export const transactions = pgTable(
     note: text('note'),
     // Stage 5 (migration 0006): an optional cost (fee); 0 = none. See wallet_entries.
     cost_minor: money('cost_minor').notNull().default(0),
+    // Migration 0007 (SCHEMA_VERSION 4): an optional title, and optional item
+    // rows [{ name, amount_minor }] whose total is the amount (checked by the
+    // shared contract before a row is written). Expense and income only.
+    title: text('title'),
+    items: jsonb('items'),
   },
   (t) => [
     uniqueIndex('tx_user_seq_uq').on(t.user_id, t.server_seq),
@@ -213,6 +221,12 @@ export const transactions = pgTable(
       'tx_shape_chk',
       sql`(${t.kind} = 'transfer' and ${t.to_wallet_id} is not null and ${t.to_wallet_id} <> ${t.wallet_id} and ${t.category_id} is null) or (${t.kind} <> 'transfer' and ${t.to_wallet_id} is null)`,
     ),
+    check('tx_title_chk', sql`char_length(${t.title}) between 1 and ${sql.raw(String(TITLE_MAX))}`),
+    check(
+      'tx_items_chk',
+      sql`${t.items} is null or case when jsonb_typeof(${t.items}) = 'array' then jsonb_array_length(${t.items}) between 1 and ${sql.raw(String(MAX_ITEMS))} else false end`,
+    ),
+    check('tx_detail_chk', sql`${t.kind} <> 'transfer' or (${t.title} is null and ${t.items} is null)`),
   ],
 );
 

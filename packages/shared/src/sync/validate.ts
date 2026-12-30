@@ -7,7 +7,7 @@ import {
   validateRow,
   type Entity,
 } from '../entities';
-import { DATA_FIELDS, IDENTITY_FIELDS, isDisplayField, mFields } from './fields';
+import { DATA_FIELDS, IDENTITY_FIELDS, isDisplayField, mFields, withGroupFields } from './fields';
 import type { MutationOp } from './merge';
 
 export interface MutationInput {
@@ -97,7 +97,8 @@ export function cleanMutation(m: MutationInput, userId?: string): CleanMutation 
     }
     const dataFields = Object.keys(set).filter((k) => k !== 'updated_at');
     if (dataFields.length === 0) errors.push('set: nothing to change');
-    const needExpect = dataFields.filter((f) => !isDisplayField(entity, f));
+    // FIELD_GROUPS: an amount or items change also says what the device saw of the other one.
+    const needExpect = withGroupFields(entity, dataFields).filter((f) => !isDisplayField(entity, f));
     expect = checkExpect(entity, m.expect, needExpect, errors);
   }
 

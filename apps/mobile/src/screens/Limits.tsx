@@ -1,5 +1,6 @@
 // Stage 5: spending limits on the phone. The bars show on Home (a tap opens
-// Activity) and in Activity, where limits are added, edited and deleted.
+// Activity with Charts open) and first in Activity's Charts (since
+// 2026-12-28), where limits are added, edited and deleted.
 // Spending = expense amounts plus every cost (fee); weeks run Monday to Sunday
 // (packages/shared/src/limits.ts, the same numbers as the web).
 import { PERIOD_LABEL, WEEK_START_TEXT, limitDetail, limitTitle, todayLocal, type SpendingPeriod } from '@nami/shared';
@@ -32,9 +33,10 @@ function useCategoryNames(): Map<string, string> {
 /**
  * The limit bars in a card. `editable` (Activity): "Add limit", and a tap
  * opens the limit. Otherwise (Home) a tap calls `onOpen`, and nothing shows
- * while there are no limits.
+ * while there are no limits. `note` is said after the usual one (Activity:
+ * the limits do not follow its dates and search).
  */
-export function LimitsCard({ editable, onOpen }: { editable?: boolean; onOpen?: () => void }) {
+export function LimitsCard({ editable, onOpen, note }: { editable?: boolean; onOpen?: () => void; note?: string }) {
   const { c } = useTheme();
   const today = todayLocal();
   const progress = useData((db) => {
@@ -55,7 +57,8 @@ export function LimitsCard({ editable, onOpen }: { editable?: boolean; onOpen?: 
         </Text>
         {editable ? <Button title="Add limit" kind="ghost" small onPress={() => setEditing('new')} /> : null}
       </View>
-      <Text style={{ color: c.muted, fontSize: 13, marginTop: 2 }}>{LIMIT_NOTE}</Text>
+      {/* Room under the header row and its "Add limit" button (2026-12-28). */}
+      <Text style={{ color: c.muted, fontSize: 13, marginTop: 8 }}>{note ? `${LIMIT_NOTE} ${note}` : LIMIT_NOTE}</Text>
       {progress === 'too large' ? <Notice kind="err">A total is too large to show exactly.</Notice> : null}
       {progress !== 'too large' && progress.length === 0 ? (
         <T muted style={{ marginTop: 8 }}>

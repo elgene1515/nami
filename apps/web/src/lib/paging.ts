@@ -1,6 +1,7 @@
 // Stage 5: the web's History shows pages of PAGE_SIZE rows with Prev / Next
 // and "Page x of y". The filters, the search, the totals and the charts work
 // on every match (NamiApi.allTransactions); only the list is cut into pages.
+import { costCounts } from '@nami/shared';
 import { safeSum } from './format';
 
 export const PAGE_SIZE = 50;
@@ -51,6 +52,7 @@ export function historyTotals(
   return {
     income: safeSum(rows.filter((t) => t.kind === 'income').map((t) => t.amount_minor)),
     expense: safeSum(rows.filter((t) => t.kind === 'expense').map((t) => t.amount_minor)),
-    cost: safeSum(rows.filter((t) => !walletId || t.wallet_id === walletId).map((t) => t.cost_minor)),
+    // The shared rule the phone uses too (costCounts, 2026-12-29).
+    cost: safeSum(rows.filter((t) => costCounts(t, walletId ?? '')).map((t) => t.cost_minor)),
   };
 }

@@ -86,7 +86,7 @@ describe('the samples', () => {
       expect(cleanMutation(m, user).ok, JSON.stringify(m)).toBe(true);
       expect(validateRow('transactions', { id: m.id, ...m.set }).ok).toBe(true);
     }
-    const body = { device_id: deviceIdFor(user), platform: 'web', schema_version: 3, mutations: muts };
+    const body = { device_id: deviceIdFor(user), platform: 'web', schema_version: SCHEMA_VERSION, mutations: muts };
     expect(PushRequestSchema.safeParse(body).success).toBe(true);
     const dels = deleteMutations(plan, NOW);
     for (const m of dels) expect(PushMutationSchema.safeParse(m).success).toBe(true);

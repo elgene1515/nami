@@ -8,6 +8,7 @@ import { ApiRequestError } from '../api/client';
 import type { User } from '../api/types';
 import { Icon } from '../charts';
 import { errorText, useApp, useConflicts, useLoad } from '../context';
+import { PasswordInput } from '../password';
 import { THEME_LABEL, type ThemeChoice } from '../theme';
 import { Field, FormButtons, Loading, Notice, Segmented, Sheet } from '../ui';
 import { PersonalFields, PinFields, pinErrors } from './Auth';
@@ -197,7 +198,7 @@ function PinSheet({ remove, change, onClose, onSaved }: { remove: boolean; chang
     <Sheet title={remove ? 'Remove the PIN' : change ? 'Change the PIN' : 'Set up a PIN'} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <Field label="Your password" error={errors.password}>
-          {(id) => <input id={id} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" autoFocus />}
+          {(id) => <PasswordInput id={id} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" autoFocus />}
         </Field>
         {remove ? (
           <p className="muted small">After this you sign in with your password only. You can set up a PIN again later.</p>

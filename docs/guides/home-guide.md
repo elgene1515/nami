@@ -46,20 +46,20 @@ Read this first. It has no steps.
 **Not built yet: Nami online, from anywhere**
 
 Using Nami away from home needs a later "go online" step.
-`docs/04-local-and-deploy.md` describes it as steps for later; none of them
-has been run. It would need:
+`docs/design/04-local-and-deploy.md` describes it as steps for later; none
+of them has been run. It would need:
 
 - a hosted database (PostgreSQL on Supabase) and a host for the API
-  (docs/04, sections 3 and 3.1);
+  (docs/design/04, sections 3 and 3.1);
 - a host for the web app (section 5);
 - HTTPS, which those API and web hosts include;
 - Supabase sign-in instead of the home accounts (sections 3 and 6);
 - a new APK that points at the hosted API's https address (section 3).
 
-Your home accounts and data would not go online with it. The plan in docs/04
-(section 3, step 7, decided on 2026-12-22) is to start clean: the old data
-stays in the API's data folder and is not copied, and phones choose
-"download fresh".
+Your home accounts and data would not go online with it. The plan in
+docs/design/04 (section 3, step 7, decided on 2026-12-22) is to start
+clean: the old data stays in the API's data folder and is not copied, and
+phones choose "download fresh".
 
 **Keep safe**
 
@@ -68,16 +68,16 @@ stays in the API's data folder and is not copied, and phones choose
   the copy in step 1.6.
 - **The APK signing key and the app ID.** Keep the signing key backed up
   (step 6.5), and keep the app ID `local.nami.app` (in
-  `apps\mobile\app.json`) as it is. docs/04 section 6 lists both before
+  `apps\mobile\app.json`) as it is. docs/design/04 section 6 lists both before
   going online: the key backed up and the app ID final. Otherwise updates
   need an uninstall, and the phone's own data is lost.
 
-**More detail:** [README, Build the APK at home](../README.md#build-the-apk-at-home) ·
-[docs/04, The PGlite data folder](04-local-and-deploy.md#the-pglite-data-folder) ·
-[docs/04, section 3](04-local-and-deploy.md#3-switching-to-hosted-postgresql--supabase) ·
-[docs/04, section 3.1](04-local-and-deploy.md#31-where-the-api-runs) ·
-[docs/04, section 5](04-local-and-deploy.md#5-hosting-the-web-app) ·
-[docs/04, section 6](04-local-and-deploy.md#6-before-the-first-real-deployment-checklist)
+**More detail:** [README, Build the APK at home](../../README.md#build-the-apk-at-home) ·
+[docs/design/04, The PGlite data folder](../design/04-local-and-deploy.md#the-pglite-data-folder) ·
+[docs/design/04, section 3](../design/04-local-and-deploy.md#3-switching-to-hosted-postgresql--supabase) ·
+[docs/design/04, section 3.1](../design/04-local-and-deploy.md#31-where-the-api-runs) ·
+[docs/design/04, section 5](../design/04-local-and-deploy.md#5-hosting-the-web-app) ·
+[docs/design/04, section 6](../design/04-local-and-deploy.md#6-before-the-first-real-deployment-checklist)
 
 ---
 
@@ -174,10 +174,10 @@ stays in the API's data folder and is not copied, and phones choose
 
 > **Not covered in the README yet:** moving Nami to another PC. This part
 > follows the README's "Stop: Ctrl+C" and the backup rule in
-> `docs/04-local-and-deploy.md` ("stop the API, copy the folder").
+> `docs/design/04-local-and-deploy.md` ("stop the API, copy the folder").
 
-**More detail:** [README, Start the API](../README.md#start-the-api) ·
-[docs/04, The PGlite data folder](04-local-and-deploy.md#the-pglite-data-folder)
+**More detail:** [README, Start the API](../../README.md#start-the-api) ·
+[docs/design/04, The PGlite data folder](../design/04-local-and-deploy.md#the-pglite-data-folder)
 
 ---
 
@@ -275,8 +275,8 @@ stays in the API's data folder and is not copied, and phones choose
   No command.
   You should see: nothing to do yet.
 
-**More detail:** [README, Prerequisites](../README.md#prerequisites) ·
-[README, Install](../README.md#install) · [README, Tests](../README.md#tests)
+**More detail:** [README, Prerequisites](../../README.md#prerequisites) ·
+[README, Install](../../README.md#install) · [README, Tests](../../README.md#tests)
 
 ---
 
@@ -286,6 +286,11 @@ You use two PowerShell windows, both in the Nami folder. Leave both open
 while you use Nami.
 
 - [ ] **3.1 Start the API (window 1).**
+  **The first start after an update that changes the database** (the
+  2026-12-28 update does, for the transaction titles and items): before
+  this step, copy the `apps\api\.data` folder somewhere safe outside the
+  Nami folder, with the API stopped. The database update runs by itself on
+  that start. Keep the copy private, like the copy in step 1.6.
 
   ```powershell
   npm run api
@@ -348,9 +353,9 @@ while you use Nami.
   No command: a key press.
   You should see: each window shows its prompt again.
 
-**More detail:** [README, Start the API](../README.md#start-the-api) ·
-[README, Is it up?](../README.md#is-it-up) ·
-[README, Start the web app](../README.md#start-the-web-app)
+**More detail:** [README, Start the API](../../README.md#start-the-api) ·
+[README, Is it up?](../../README.md#is-it-up) ·
+[README, Start the web app](../../README.md#start-the-web-app)
 
 ---
 
@@ -624,10 +629,10 @@ is in PATH, `adb` works in any window.
   Wi-Fi). Do not change that network's settings or the firewall for it: use
   the cable route.
 
-**More detail:** [README, Test on your phone](../README.md#test-on-your-phone-stage-3) ·
-[README, Route 1](../README.md#route-1-usb-cable-first-choice) ·
-[README, Route 2](../README.md#route-2-same-wi-fi-home-wi-fi-or-your-own-hotspot-only) ·
-[README, If the phone cannot reach the PC](../README.md#if-the-phone-cannot-reach-the-pc)
+**More detail:** [README, Test on your phone](../../README.md#test-on-your-phone-stage-3) ·
+[README, Route 1](../../README.md#route-1-usb-cable-first-choice) ·
+[README, Route 2](../../README.md#route-2-same-wi-fi-home-wi-fi-or-your-own-hotspot-only) ·
+[README, If the phone cannot reach the PC](../../README.md#if-the-phone-cannot-reach-the-pc)
 
 ---
 
@@ -718,15 +723,23 @@ every setting yourself.
 > codes, and each email sent counts against the email account's own sending
 > limits. Keep route 2 to your home Wi-Fi or your own hotspot.
 
-**More detail:** [README, Email setup at home](../README.md#email-setup-at-home)
+**More detail:** [README, Email setup at home](../../README.md#email-setup-at-home)
 
 ---
 
 ## 6. Build the APK
 
+**No Android Studio?** You can build the same APK in Expo's cloud instead: [apk-cloud-build/guide.md](apk-cloud-build/guide.md).
+
 The APK is the phone app as a real app on the phone, without Expo Go. This
 build is version **0.5.0** (Android build **2**). An APK built before stage 5
-is asked to update, so it must be built again. The APK still needs the Nami
+is asked to update, so it must be built again. Since 2026-12-28 the same
+goes for an APK built before the transaction titles and items: build and
+install a new one ("Later builds" at the end of this part); its unsynced
+changes wait on the phone until then. Since 2026-12-29 this build is
+version **0.6.0** (Android build **3**): the title and items update needs a
+new APK that installs over the stage 5 one, and `app.json` already has
+these numbers. The APK still needs the Nami
 API running on your PC: it is only the phone side.
 
 > **Plain http.** The API on your PC uses http, not https. Nami's APK allows
@@ -883,7 +896,10 @@ API running on your PC: it is only the phone side.
   ```
 
   You should see: `"version": "0.5.0"` and `"versionCode": 2`. Stage 5
-  already set them, so for this first stage 5 build change nothing. Close
+  already set them, so for this first stage 5 build change nothing. Since
+  2026-12-29 you should see `"version": "0.6.0"` and `"versionCode": 3`
+  instead (the title and items update needs a new APK that installs over
+  the stage 5 one). They are already set too, so change nothing. Close
   Notepad without saving.
 
 - [ ] **6.9 Build the APK.**
@@ -932,7 +948,7 @@ API running on your PC: it is only the phone side.
   Open NAMI on the phone, enter the server address under "Server
   settings", tap "Check address" and sign in. The APK needs no Expo server: no `npm run mobile`, no port 8081.
   You should see: your data syncs onto the phone. In the phone's Settings,
-  Apps, NAMI, the version reads 0.5.0.
+  Apps, NAMI, the version reads 0.5.0 (since 2026-12-29: 0.6.0).
 
 - [ ] **6.12 Remember: sync before you uninstall.**
   The APK tells Android not to back up its data (`"allowBackup": false` in
@@ -944,13 +960,18 @@ API running on your PC: it is only the phone side.
   You should see: nothing; this is a rule to keep.
 
 **Later builds.** Raise `android.versionCode` in `apps\mobile\app.json` by
-one (3, 4, and so on; Android refuses an update with the same or a lower
-number), and `version` if you like (for example `0.5.1`). Then run step 6.4
-again, then steps 6.9 and 6.10. If you add `--clean` to the prebuild, redo
+one (4, 5, and so on; Android refuses an update with a lower number, and
+every new build gets a higher one anyway), and `version` if you like (for
+example `0.6.1`). `apps\mobile\test\polish-phone.test.ts` checks the exact
+`version` and `versionCode`: change them there too, or `npm test` fails.
+Then run step 6.4 again, then steps 6.9 and 6.10. If you add `--clean` to the prebuild, redo
 step 6.7. The phone keeps its data as long as the APK is signed with the
-same key.
+same key. Since 2026-12-29 `app.json` already says `0.6.0` and 3 (the
+title and items update needs a new APK that installs over the stage 5
+one), so for the first 0.6.0 build skip the raise and start at step 6.4;
+the next raise is to 4.
 
-**More detail:** [README, Build the APK at home](../README.md#build-the-apk-at-home)
+**More detail:** [README, Build the APK at home](../../README.md#build-the-apk-at-home)
 
 ---
 
@@ -984,7 +1005,9 @@ again.
 - [ ] **7.3 Password and PIN.**
   Sign in with your username (or email) and your PIN. Sign out (and
   confirm), then sign in with your password. Both work. (No PIN yet? Settings, PIN sign-in, set
-  one up.)
+  one up.) Since 2026-12-28 each password and PIN box has an eye on its
+  right that shows or hides what you typed; since 2026-12-29 the box hides
+  again when you press Sign in (7.29).
 
 - [ ] **7.4 Forgot password.**
   Sign out (and confirm), "Forgot password?", your email, "Send the code".
@@ -1005,16 +1028,20 @@ again.
   chart has a Costs column. The type "With a cost" shows only those.
 
 - [ ] **7.7 Spending limits.**
-  In Transactions, add a limit "Per week" of ₱500.00, then one for a single
-  category. Each bar shows the amount spent, the limit and the %: amber from
-  80%, red over 100%, always with words too. Home shows the same bars; a
-  click opens Transactions.
+  In Transactions, open Charts: "Spending limits" is its first card. Add a
+  limit "Per week" of ₱500.00, then one for a single category. Each bar
+  shows the amount spent, the limit and the %: amber from 80%, red over
+  100%, always with words too. Home shows the same bars; a click opens
+  Transactions with Charts open.
 
 - [ ] **7.8 Folding and History pages.**
   In Transactions, "Charts" and "History" fold by their titles and stay as
   you left them after a reload. With more than 50 entries, History shows
   Prev, Next and "Page 1 of n". The totals, charts and search still cover
-  every match.
+  every match. Since 2026-12-26, History shows the latest 20 entries,
+  grouped by day; with more than 20 matches, "View all transactions (N)"
+  opens All transactions, which shows Prev, Next and "Page 1 of n" in pages
+  of 50 (7.20).
 
 - [ ] **7.9 The Wallets page.**
   Wallets has two parts, "Your wallets" and "Charts", each folding by its
@@ -1037,12 +1064,17 @@ again.
   N<logo>MI, 7.16) and follows the phone's own dark mode. Under "Server
   settings" (open the first time), the server address, "Check address",
   sign in. The menu shows N<logo>MI and your name. Settings has "Your
-  details" and "PIN sign-in", working like the web.
+  details" and "PIN sign-in", working like the web. Since 2026-12-28 the
+  password and PIN boxes have the eye too (7.29).
 
 - [ ] **7.13 Stage 5 on the phone.**
-  Home greets you by name and shows the limits. Activity has the Cost field
-  and the limits card; Charts and History fold; History loads 50 more as you
-  scroll. Stashes: Edit, Delete.
+  Home greets you by name and shows the limits; a tap opens Activity with
+  Charts open. Activity has the Cost field, and the limits card first inside
+  Charts; Charts and History fold; History loads 50 more as you scroll.
+  Stashes: Edit, Delete. Since 2026-12-26, Activity's History shows the
+  latest 20 entries, grouped by day; with more than 20 matches, "View all
+  transactions (N)" opens All transactions, which loads 50 more as you
+  scroll, with no limit (7.20).
 
 - [ ] **7.14 The same numbers on both.**
   Add a cost on the web, then sync the phone (pull down on Wallets, or the
@@ -1050,7 +1082,7 @@ again.
 
 - [ ] **7.15 The APK (after part 6).**
   The launcher label says NAMI, with your logo as the icon. In the phone's
-  Settings, Apps, NAMI, the version reads 0.5.0.
+  Settings, Apps, NAMI, the version reads 0.5.0 (since 2026-12-29: 0.6.0).
 
 **Final look, header and sign-out (web and phone; press Ctrl+F5 first on
 the web)**
@@ -1093,23 +1125,91 @@ the web)**
   the money without it. The top follows: "Net worth · without Lent out",
   with Net worth and Have without it; Owe and this month's figures stay the
   same. "Show all" (under the list or at the top) brings every part back.
-  [All the steps](../README.md#where-your-money-is-switch-parts-off-2026-12-26)
+  [All the steps](../../README.md#where-your-money-is-switch-parts-off-2026-12-26)
 
 - [ ] **7.22 Narrow screens: cards scroll sideways.**
   On the web at about 360 px wide (or the device toolbar), Home's "Income,
   expenses and costs" and "Recent activity", and each History day's rows,
   scroll sideways inside their card; the page itself does not.
-  [All the steps](../README.md#narrow-screens-cards-scroll-sideways-2026-12-26)
+  [All the steps](../../README.md#narrow-screens-cards-scroll-sideways-2026-12-26)
+
+**Loans, Transactions and the eye, 2026-12-28 and 2026-12-29 (web and
+phone; press Ctrl+F5 first on the web)**
+
+Before the API's first start after the 2026-12-28 update, stop it and copy
+`apps\api\.data` somewhere safe outside the Nami folder (step 3.1). On the
+phone, reload the app in Expo Go, or install the APK 0.6.0 (part 6).
+
+- [ ] **7.23 The Loans list.**
+  Web and phone: a search (name, terms, amount, date) and filters for Start
+  date, Type and Status; at first Open (overdue too), every date, Lent and
+  borrowed. The list is split into Lent and Borrowed, one row per person
+  with the total still owed; a row opens that person's page with all their
+  loans on that side. "Add loan" at the top of the list (on the phone,
+  "Add") opens an empty form; "Add loan" on a person's page fills in the
+  name and the side. A loan's own page has no "Add loan". An archived loan
+  is listed (Status "Archived" or "All statuses") but never counted in what
+  is owed. On the web a loan's page has "← <their name>" at the top (such
+  as "← Juan"), back to that person's page; from there, "← Loans" goes to
+  the list. On the phone, Back from a loan goes to the person's screen.
+  After deleting a loan, web and phone: that person's page while they still
+  have loans on that side, else the Loans list.
+
+- [ ] **7.24 The Loans badges.**
+  Web and phone: Settled teal, Archived and "Archived, not counted" grey,
+  Overdue amber. A loan's own page shows the same badge as the person's
+  page (none while open). On the web an archived loan's row is faded, but
+  its badge keeps its full colour.
+
+- [ ] **7.25 The Transactions layout.**
+  Under the filters, one box (on the phone, a card) on one line: the dates,
+  "N found" while you search, In, Out and Costs. "Spending limits" is the
+  first card inside Charts, with room under "Add limit". Pick Range with the
+  "from" date after the "to" date: a yellow note, and no dates in the box
+  or, on the web, in the "Top spending" note (never "All time").
+
+- [ ] **7.26 "Clear filters".**
+  Web and phone, on Transactions (Activity), All transactions and Loans: it
+  shows only while a filter is changed. Transactions go back to this month,
+  All wallets, All types and no search; Loans to Open, every start date,
+  Lent and borrowed and no search. On the web the cursor then goes to the
+  search box.
+
+- [ ] **7.27 Titles and items.**
+  Add an expense with a Title and two items ("+ Add item"): Amount shows
+  their total and cannot be typed; the Cost stays separate. "Remove" both
+  items: Amount can be typed again. The list shows the title on top, then
+  the wallet, the category, "2 items", the cost and the note. A sync issue
+  on such an entry shows the items in words, such as "fare ₱25.00, food
+  ₱150.00".
+
+- [ ] **7.28 The phone's filters and "Bring back".**
+  Activity has "Wallet" (All wallets first) and "Type" (All types, Expense,
+  Income, Transfer, With a cost), kept on All transactions; a choice with
+  nothing in it says "No transactions for this choice." Back from All
+  transactions returns to Activity with the filters as they were there
+  (after "Clear filters" there, Activity starts again on this month). An
+  archived wallet, stash, category or loan has "Bring back" on its edit
+  screen.
+
+- [ ] **7.29 The password eye.**
+  Web and phone: every password and PIN box has an eye on its right; a
+  click or tap shows what you typed, another hides it. A screen reader says
+  "Show password" or "Hide password" ("Show PIN" or "Hide PIN" for a PIN).
+  On the web the box hides again when its form is sent; on the phone a new
+  screen starts hidden.
+  [All the steps](../../README.md#loans-transactions-and-the-eye-checklist-2026-12-28-and-2026-12-29-for-the-user)
 
 **More detail (the full lists):**
-[README, Stage 4, part B checklist](../README.md#stage-4-part-b-checklist-accounts-for-the-user) ·
-[README, Stage 4 polish checklist](../README.md#stage-4-polish-checklist-sign-in-theme-folding-logo-for-the-user) ·
-[README, Stage 5 checklist](../README.md#stage-5-checklist-costs-spending-limits-history-nami-for-the-user) ·
-[README, Final look checklist](../README.md#final-look-checklist-for-the-user) ·
-[README, Header and sign-out](../README.md#header-and-sign-out-2026-12-26) ·
-[README, History by day](../README.md#history-by-day-2026-12-26) ·
-[README, Where your money is: switch parts off](../README.md#where-your-money-is-switch-parts-off-2026-12-26) ·
-[README, Narrow screens](../README.md#narrow-screens-cards-scroll-sideways-2026-12-26)
+[README, Stage 4, part B checklist](../../README.md#stage-4-part-b-checklist-accounts-for-the-user) ·
+[README, Stage 4 polish checklist](../../README.md#stage-4-polish-checklist-sign-in-theme-folding-logo-for-the-user) ·
+[README, Stage 5 checklist](../../README.md#stage-5-checklist-costs-spending-limits-history-nami-for-the-user) ·
+[README, Final look checklist](../../README.md#final-look-checklist-for-the-user) ·
+[README, Header and sign-out](../../README.md#header-and-sign-out-2026-12-26) ·
+[README, History by day](../../README.md#history-by-day-2026-12-26) ·
+[README, Where your money is: switch parts off](../../README.md#where-your-money-is-switch-parts-off-2026-12-26) ·
+[README, Narrow screens](../../README.md#narrow-screens-cards-scroll-sideways-2026-12-26) ·
+[README, Loans, Transactions and the eye](../../README.md#loans-transactions-and-the-eye-checklist-2026-12-28-and-2026-12-29-for-the-user)
 
 ---
 
@@ -1124,12 +1224,18 @@ phone cannot reach the PC" in part 4. When in doubt, use the cable.
 **8.2 The app says "update the app", or the web says "Reload the page
 (Ctrl+F5)".**
 The API refuses app versions from before stage 5, because they do not know
-the cost and would show wrong balances.
+the cost and would show wrong balances. Since 2026-12-28 it also refuses
+versions from before the transaction titles and items, which would drop
+them.
 
 - Web: press **Ctrl+F5**.
 - Expo Go: reload the app, or close and open it again.
 - An APK built before stage 5: build and install 0.5.0 (part 6). The old
-  app keeps saving offline, and its changes sync once it is updated.
+  app keeps saving offline, and its changes sync once it is updated. Since
+  2026-12-29 the build to install is 0.6.0.
+- An APK built before 2026-12-28: build and install a new one, 0.6.0 (part
+  6, "Later builds"). The same goes: its changes wait on the phone and sync
+  once it is updated.
 
 **8.3 The web page says it cannot reach the API.**
 Start the API (window 1, `npm run api`) and reload the page. Open the web
@@ -1149,7 +1255,7 @@ API allows only 5173). Close what uses the port, for example a second
 - It names a setting: a line in `apps\api\.env` is wrong. Open the file
   yourself, fix that line, and start again.
 - Another Nami API may still be running: only one program at a time may
-  open the data folder (docs/04). Close the other API window and start
+  open the data folder (docs/design/04). Close the other API window and start
   again.
 
 > **Not covered in the README yet:** what to do when another program uses
@@ -1171,9 +1277,9 @@ Then run step 2.5 again.
 **8.8 The data did not come along (a new `dataset_id`, your account is
 unknown).**
 The API started without the copied `apps\api\.data` and made a new, empty
-database. Phones then report that the server's data changed (docs/04 names
-the choices "download fresh" and "upload this phone's data"). Do not choose
-on the phone yet. Instead:
+database. Phones then report that the server's data changed
+(docs/design/04 names the choices "download fresh" and "upload this
+phone's data"). Do not choose on the phone yet. Instead:
 
 1. Stop the API on the home PC (Ctrl+C).
 2. In the home PC's `apps\api`, rename `.data` to `.data-new`.
@@ -1216,11 +1322,12 @@ they only work in new windows. Inside the Platform-Tools folder, type
 `.\adb` instead of `adb` (step 4.2).
 
 **8.14 The phone refuses the new APK.**
-Android refuses an update with the same or a lower `versionCode`, and an
-update signed with another key.
+Android refuses an update with a lower `versionCode`, and an update signed
+with another key. Raise `versionCode` for every new build anyway.
 
-- Same or lower number: raise `android.versionCode` ("Later builds" in part
-  6). For the first stage 5 build, 2 is right.
+- A lower number: raise `android.versionCode` ("Later builds" in part
+  6). For the first stage 5 build, 2 is right. Since 2026-12-29, for the
+  first 0.6.0 build, 3 is right.
 - Another key: uninstall the old app first (sync first: uninstalling deletes
   the phone's own data), then install.
 
@@ -1232,8 +1339,8 @@ says NAMI in plain letters, Sign out does not ask).**
 The browser still has the old page and styles: press **Ctrl+F5** on the
 page.
 
-**More detail:** [README, If the phone cannot reach the PC](../README.md#if-the-phone-cannot-reach-the-pc) ·
-[README, Stage 5 checklist](../README.md#stage-5-checklist-costs-spending-limits-history-nami-for-the-user) ·
-[README, Start the web app](../README.md#start-the-web-app) ·
-[docs/04, The PGlite data folder](04-local-and-deploy.md#the-pglite-data-folder) ·
-[docs/04, Getting the phone to reach the API](04-local-and-deploy.md#getting-the-phone-to-reach-the-api)
+**More detail:** [README, If the phone cannot reach the PC](../../README.md#if-the-phone-cannot-reach-the-pc) ·
+[README, Stage 5 checklist](../../README.md#stage-5-checklist-costs-spending-limits-history-nami-for-the-user) ·
+[README, Start the web app](../../README.md#start-the-web-app) ·
+[docs/design/04, The PGlite data folder](../design/04-local-and-deploy.md#the-pglite-data-folder) ·
+[docs/design/04, Getting the phone to reach the API](../design/04-local-and-deploy.md#getting-the-phone-to-reach-the-api)

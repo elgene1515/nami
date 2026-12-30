@@ -1,6 +1,6 @@
 // Small building blocks for every screen, in the web's look (cards, rounded
 // corners, teal accent), coloured by the current theme.
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -22,7 +22,7 @@ import {
 import { isFolded, type Folds } from '@nami/shared';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { ICONS } from '@nami/shared/design';
+import { ICONS, passwordEyeLabel } from '@nami/shared/design';
 import { peso } from './format';
 import { RADIUS, RADIUS_SM, useTheme, type Colors } from './theme';
 
@@ -267,6 +267,7 @@ export function Field({
   multiline,
   maxLength,
   autoComplete,
+  readOnly,
 }: {
   label: string;
   value: string;
@@ -281,30 +282,69 @@ export function Field({
   maxLength?: number;
   /** what the phone may fill in (stage 4 part B: email, password, one-time code...) */
   autoComplete?: TextInputProps['autoComplete'];
+  /** shown but not typed in (2026-12-28: a transaction's Amount while it shows the items' total) */
+  readOnly?: boolean;
 }) {
   const { c } = useTheme();
+  // 2026-12-28: a hidden box (secure) has an eye on the right that shows or
+  // hides what was typed. Hidden at first, and again on a new screen (unmounted).
+  // Known platform behaviour, not checked on a device yet: iOS clears a
+  // password box on the next key after it is hidden again, and some Android
+  // versions put the cursor at the start when the box switches.
+  const [shown, setShown] = useState(false);
+  const input = (
+    <TextInput
+      value={value}
+      onChangeText={onChangeText}
+      editable={!readOnly}
+      placeholder={placeholder}
+      placeholderTextColor={c.muted}
+      keyboardType={keyboardType}
+      autoCapitalize={autoCapitalize ?? 'sentences'}
+      autoCorrect={false}
+      secureTextEntry={secure && !shown}
+      multiline={multiline}
+      maxLength={maxLength}
+      autoComplete={autoComplete ?? 'off'}
+      accessibilityLabel={label}
+      accessibilityState={readOnly ? { disabled: true } : undefined}
+      style={[
+        s.input,
+        { color: c.text, backgroundColor: readOnly ? c.panel : c.panel2, borderColor: error ? c.err : c.lineStrong },
+        multiline && { minHeight: 70 },
+        secure && { paddingRight: EYE_SIZE + 8 },
+      ]}
+    />
+  );
   return (
     <View style={s.field}>
       <Text style={[s.label, { color: c.muted }]}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={c.muted}
-        keyboardType={keyboardType}
-        autoCapitalize={autoCapitalize ?? 'sentences'}
-        autoCorrect={false}
-        secureTextEntry={secure}
-        multiline={multiline}
-        maxLength={maxLength}
-        autoComplete={autoComplete ?? 'off'}
-        accessibilityLabel={label}
-        style={[s.input, { color: c.text, backgroundColor: c.panel2, borderColor: error ? c.err : c.lineStrong }, multiline && { minHeight: 70 }]}
-      />
+      {secure ? (
+        <View style={s.secureBox}>
+          {input}
+          <Pressable
+            onPress={() => setShown((v) => !v)}
+            accessibilityRole="button"
+            // The words say the state ("Hide password" while shown), so no "selected" is read out too.
+            accessibilityLabel={passwordEyeLabel(shown, keyboardType === 'number-pad')}
+            hitSlop={6}
+            style={s.eye}
+          >
+            <Svg width={20} height={20} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
+              <Path d={shown ? ICONS.eyeOff : ICONS.eye} fill="none" stroke={c.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </Pressable>
+        </View>
+      ) : (
+        input
+      )}
       {error ? <Text style={{ color: c.err, fontSize: 13, marginTop: 4 }}>{error}</Text> : hint ? <Text style={{ color: c.muted, fontSize: 13, marginTop: 4 }}>{hint}</Text> : null}
     </View>
   );
 }
+
+/** The eye's tap area in a hidden box: 44 points, the smallest comfortable target. */
+const EYE_SIZE = 44;
 
 /** Pick one of a few options (chips that wrap). */
 export function Choice<V extends string>({
@@ -355,9 +395,14 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'warn' | '
   );
 }
 
-export function Badge({ kind, children, style }: { kind: 'review' | 'pending' | 'muted'; children: string; style?: StyleProp<ViewStyle> }) {
+/**
+ * A small label; 'warn' (2026-12-28) is an overdue loan's, 'teal' (2026-12-29)
+ * a settled loan's, in the accent colours of the web's plain badge.
+ */
+export function Badge({ kind, children, style }: { kind: 'review' | 'pending' | 'muted' | 'warn' | 'teal'; children: string; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
-  const look = kind === 'review' ? [c.reviewBg, c.review] : kind === 'pending' ? [c.infoBg, c.info] : [c.panel2, c.muted];
+  const look =
+    kind === 'review' ? [c.reviewBg, c.review] : kind === 'pending' ? [c.infoBg, c.info] : kind === 'warn' ? [c.warnBg, c.warn] : kind === 'teal' ? [c.accentSoft, c.accent] : [c.panel2, c.muted];
   return (
     <View style={[s.badge, { backgroundColor: look[0] }, style]}>
       <Text style={{ color: look[1], fontSize: 12, fontWeight: '600' }}>{children}</Text>
@@ -443,6 +488,8 @@ const s = StyleSheet.create({
   field: { marginBottom: 12 },
   label: { fontSize: 13, fontWeight: '600', marginBottom: 6 },
   input: { borderWidth: 1, borderRadius: RADIUS_SM, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
+  secureBox: { position: 'relative', justifyContent: 'center' },
+  eye: { position: 'absolute', right: 2, top: 0, bottom: 0, width: EYE_SIZE, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   notice: { borderRadius: RADIUS_SM, padding: 12 },

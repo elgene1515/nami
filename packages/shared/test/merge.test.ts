@@ -180,8 +180,10 @@ describe('decide(): the table in 03-sync.md section 9', () => {
 describe('builders', () => {
   it('buildUpdate sends only real changes with their old values', () => {
     const m = buildUpdate('transactions', T, { amount_minor: 12000, note: 'lunch', server_seq: 9 }, later);
-    expect(m?.set).toEqual({ amount_minor: 12000, updated_at: later });
-    expect(m?.expect).toEqual({ amount_minor: 10000 });
+    // 2026-12-28: an amount change also sends and expects the items as they
+    // were (FIELD_GROUPS, the pair goes out whole); T has none.
+    expect(m?.set).toEqual({ amount_minor: 12000, items: null, updated_at: later });
+    expect(m?.expect).toEqual({ amount_minor: 10000, items: null });
     expect(buildUpdate('transactions', T, { note: 'lunch' }, later)).toBeNull();
   });
 

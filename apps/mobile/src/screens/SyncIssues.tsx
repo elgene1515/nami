@@ -49,7 +49,7 @@ function IssueCard({ c, names }: { c: ConflictRecord; names: ReadonlyMap<string,
   const fields =
     c.reason === 'delete_edited' ? c.fields : Object.keys(c.mine).filter((f) => dataFields.includes(f) && f !== 'deleted_at');
   const clashing = c.reason === 'rejected' ? [] : c.fields;
-  const title = String(theirs?.name ?? theirs?.counterparty_name ?? c.mine.name ?? c.mine.counterparty_name ?? c.mine.note ?? '');
+  const title = String(theirs?.name ?? theirs?.counterparty_name ?? theirs?.title ?? c.mine.name ?? c.mine.counterparty_name ?? c.mine.title ?? c.mine.note ?? '');
   const amount = typeof (theirs?.amount_minor ?? c.mine.amount_minor) === 'number' ? peso(Number(theirs?.amount_minor ?? c.mine.amount_minor)) : '';
 
   function pick(which: Choice) {

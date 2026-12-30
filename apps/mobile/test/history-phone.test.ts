@@ -26,15 +26,17 @@ describe('Activity: the latest 20 and "View all transactions (N)"', () => {
     expect(screen).toContain('title={`View all transactions (${a.found.length})`}');
   });
 
-  it('"View all" opens All transactions with the same dates and search', () => {
-    expect(screen).toContain("onPress={() => nav.push({ name: 'allTransactions', period: a.period, query: a.query })}");
-    expect(screen).toMatch(/export function AllTransactionsScreen\(\{ period, query \}: \{ period: Period; query: string \}\) \{[\s\S]*?const \[start\] = useState\(\(\) => \(\{ period, query \}\)\);\s*const a = useActivity\(start\);/);
+  it('"View all" opens All transactions with the same dates and search (and wallet and type, 2026-12-29)', () => {
+    expect(screen).toContain("onPress={() => nav.push({ name: 'allTransactions', period: a.period, query: a.query, walletId: a.walletId, kind: a.kind })}");
+    expect(screen).toMatch(
+      /export function AllTransactionsScreen\(\{ period, query, walletId, kind \}: ActivityChoice\) \{[\s\S]*?const \[start\] = useState<ActivityChoice>\(\(\) => \(\{ period, query, walletId, kind \}\)\);\s*const a = useActivity\(start\);/,
+    );
   });
 });
 
 describe('Back from All transactions keeps Activity\x27s dates and search (garp S2)', () => {
   it('Activity remembers its choice per user while the app runs, and starts from it when drawn again', () => {
-    const choice = { period: { mode: 'year' as const, year: '2025' }, query: 'rice' };
+    const choice = { period: { mode: 'year' as const, year: '2025' }, query: 'rice', walletId: '', kind: '' as const };
     expect(rememberedActivity('u-s2')).toBeNull();
     rememberActivity('u-s2', choice);
     // "View all" draws All transactions in Activity\x27s place; Back draws Activity again, which reads this.
@@ -44,18 +46,20 @@ describe('Back from All transactions keeps Activity\x27s dates and search (garp 
   });
 
   it('the screen starts from it and keeps it up to date', () => {
-    expect(screen).toContain("return rememberedActivity(userId) ?? { period: { mode: 'month'");
-    expect(screen).toContain('rememberActivity(userId, { period: a.period, query: a.query });');
+    expect(screen).toContain('const [start] = useState(() => rememberedActivity(userId) ?? defaultTransactionFilters(todayLocal()));');
+    // Kept by the shared rule (P14, 2026-12-29: All transactions keeps it too; see filters-phone.test.ts).
+    expect(screen).toMatch(/const a = useActivity\(start\);\s*useKeepActivity\(userId, a\);\s*const \{ period, today, inRange, names \} = a;/);
+    expect(screen).toContain('keepActivity(userId, a.filters, a.today);');
   });
 });
 
 describe('All transactions: on top of Activity, Back returns', () => {
   it('is a detail screen on the stack: Back and Android\'s back button close it', () => {
     const nav = code('src/state/nav.tsx');
-    expect(nav).toContain("{ name: 'allTransactions'; period: Period; query: string }");
+    expect(nav).toContain("{ name: 'allTransactions'; period: Period; query: string; walletId: string; kind: TransactionTypeFilter }");
     expect(nav).toMatch(/if \(stack\.length > 0\) \{\s*setStack\(\(s\) => s\.slice\(0, -1\)\);\s*return true;/);
     expect(nav).toContain("BackHandler.addEventListener('hardwareBackPress', back)");
-    expect(code('App.tsx')).toMatch(/case 'allTransactions':\s*return <AllTransactionsScreen period=\{top\.period\} query=\{top\.query\} \/>;/);
+    expect(code('App.tsx')).toMatch(/case 'allTransactions':\s*return <AllTransactionsScreen period=\{top\.period\} query=\{top\.query\} walletId=\{top\.walletId\} kind=\{top\.kind\} \/>;/);
     expect(screen).toContain('<Screen title="All transactions" right={<Button title="Back" kind="ghost" small onPress={nav.back} />} onEndReached={more}>');
   });
 

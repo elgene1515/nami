@@ -17,6 +17,7 @@ export const DISPLAY_FIELDS: Record<Entity, readonly string[]> = {
   categories: ['icon', 'color', 'sort_order', 'archived_at'],
   stashes: ['icon', 'color', 'sort_order', 'archived_at'],
   loans: ['archived_at'],
+  // Every transaction field is M, the title and items (SCHEMA_VERSION 4) too.
   transactions: [],
   stash_movements: [],
   loan_entries: [],
@@ -35,6 +36,45 @@ export function isDisplayField(entity: Entity, field: string): boolean {
 /** Money/meaning fields of a table (includes deleted_at). */
 export function mFields(entity: Entity): string[] {
   return DATA_FIELDS[entity].filter((f) => !isDisplayField(entity, f));
+}
+
+/**
+ * Fields that are only right together (SCHEMA_VERSION 4): a transaction's
+ * items and its amount, which is exactly their total. An update that changes
+ * one of them expects all of them as the device saw them (buildUpdate, the
+ * phone's outbox; cleanMutation requires it), and a group field the update
+ * does not send must still be as the device saw it (decide). So a change on
+ * another device to any of them is the usual edit_edit conflict, never one
+ * device's items with the other device's amount.
+ */
+export const FIELD_GROUPS: Partial<Record<Entity, ReadonlyArray<readonly string[]>>> = {
+  transactions: [['amount_minor', 'items']],
+};
+
+/** `fields` (without repeats), then the other fields of every group they touch. */
+export function withGroupFields(entity: Entity, fields: Iterable<string>): string[] {
+  const out = [...new Set(fields)];
+  for (const group of FIELD_GROUPS[entity] ?? []) {
+    if (!group.some((f) => out.includes(f))) continue;
+    for (const f of group) if (!out.includes(f)) out.push(f);
+  }
+  return out;
+}
+
+/**
+ * A sync issue's "mine" with every group it touches whole, for "Keep mine".
+ * Today's apps always store the whole pair, but "mine" from an app before
+ * SCHEMA_VERSION 4 (a body it froze before the server answered 426, an issue
+ * parked before the update, or one the older web saved in the browser) has the
+ * amount without the items. Those apps never had items, so the missing half is
+ * null (Garp's check, the F1 corner). Returns a copy.
+ */
+export function withWholeGroups(entity: Entity, values: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...values };
+  for (const f of withGroupFields(entity, Object.keys(out))) {
+    if (!Object.prototype.hasOwnProperty.call(out, f)) out[f] = null;
+  }
+  return out;
 }
 
 /** Which fields point at which parent table (server checks these on writes). */

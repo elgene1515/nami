@@ -217,7 +217,7 @@ function WalletSheet({ wallet: shown, onClose }: { wallet: LocalRow | null; onCl
       <Gap />
       <Actions>
         <Button title="Save" onPress={save} />
-        {wallet ? <Button title={wallet.archived_at ? 'Unarchive' : 'Archive'} kind="secondary" onPress={archive} /> : null}
+        {wallet ? <Button title={wallet.archived_at ? 'Bring back' : 'Archive'} kind="secondary" onPress={archive} /> : null}
         {wallet ? <Button title="Delete" kind="danger" onPress={remove} /> : null}
       </Actions>
       {wallet ? (

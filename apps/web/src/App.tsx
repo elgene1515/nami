@@ -14,7 +14,7 @@ import { Icon } from './charts';
 import { AuthScreen } from './screens/Auth';
 import { CategoriesScreen } from './screens/Categories';
 import { HomeScreen } from './screens/Home';
-import { LoanDetailScreen, LoansScreen } from './screens/Loans';
+import { LoanDetailScreen, LoanPersonScreen, LoansScreen } from './screens/Loans';
 import { StashDetailScreen, StashesScreen } from './screens/Stashes';
 import { SyncIssuesScreen } from './screens/SyncIssues';
 import { SettingsScreen } from './screens/Settings';
@@ -254,7 +254,7 @@ function Shell({
         </div>
       ) : null}
       <main className={`content ${route.name === 'home' ? 'wide' : ''}`}>
-        <ErrorBoundary key={`${route.name}/${route.id ?? ''}?${route.params.toString()}`}>
+        <ErrorBoundary key={`${route.name}/${route.direction ?? ''}/${route.id ?? ''}?${route.params.toString()}`}>
           {route.name === 'home' ? <HomeScreen /> : null}
           {route.name === 'wallets' ? <WalletsScreen /> : null}
           {route.name === 'transactions' ? <TransactionsScreen key={route.params.toString()} params={route.params} /> : null}
@@ -264,6 +264,9 @@ function Shell({
           {route.name === 'stash' && route.id ? <StashDetailScreen key={route.id} id={route.id} /> : null}
           {route.name === 'loans' ? <LoansScreen /> : null}
           {route.name === 'loan' && route.id ? <LoanDetailScreen key={route.id} id={route.id} /> : null}
+          {route.name === 'loanPerson' && route.id && route.direction ? (
+            <LoanPersonScreen key={`${route.direction}/${route.id}`} direction={route.direction} name={route.id} />
+          ) : null}
           {route.name === 'sync' ? <SyncIssuesScreen /> : null}
           {route.name === 'settings' ? <SettingsScreen theme={theme} onTheme={onTheme} onSignOut={askSignOut} /> : null}
         </ErrorBoundary>

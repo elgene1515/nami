@@ -69,6 +69,9 @@ describe('transaction form', () => {
         cost_minor: 0,
         occurred_on: '2026-12-22',
         note: 'lunch',
+        // 2026-12-28: no title and no items
+        title: null,
+        items: null,
       },
     });
     expect(transactionValues(base)).toMatchObject({ values: { note: null, category_id: null } });
@@ -94,7 +97,8 @@ describe('transaction form', () => {
 
   it('round-trips through transactionToForm', () => {
     const row = { kind: 'income' as const, wallet_id: W1, to_wallet_id: null, category_id: null, amount_minor: 500075, cost_minor: 125, occurred_on: '2026-12-01', note: null };
-    expect(transactionValues(transactionToForm(row))).toEqual({ ok: true, values: { ...row } });
+    // 2026-12-28: a row from before titles and items comes back with both null.
+    expect(transactionValues(transactionToForm(row))).toEqual({ ok: true, values: { ...row, title: null, items: null } });
   });
 
   it('needs a wallet and a real date', () => {
@@ -170,8 +174,10 @@ describe('form values -> mutations (shared builders and checks)', () => {
   it('update: only changed fields, expect = what the list showed', () => {
     const built = updateMutation('transactions', listRow, { ...listRow, amount_minor: 12000, note: 'lunch' }, '2026-12-22T05:00:00.000Z');
     if (!built || !built.ok) throw new Error('expected a mutation');
-    expect(built.mutation.set).toEqual({ amount_minor: 12000, updated_at: '2026-12-22T05:00:00.000Z' });
-    expect(built.mutation.expect).toEqual({ amount_minor: 10000 });
+    // 2026-12-28: an amount change also sends and expects the items as they
+    // were (none here): its group (FIELD_GROUPS) goes out whole.
+    expect(built.mutation.set).toEqual({ amount_minor: 12000, items: null, updated_at: '2026-12-22T05:00:00.000Z' });
+    expect(built.mutation.expect).toEqual({ amount_minor: 10000, items: null });
   });
 
   it('update: nothing changed gives null; a broken whole row is refused', () => {

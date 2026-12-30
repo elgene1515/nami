@@ -19,7 +19,7 @@ describe('health', () => {
     expect(r.body.dataset_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(r.body.dataset_id).toBe(server.datasetId);
     expect(r.body.schema_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(3); // stage 5: transactions.cost_minor, spending_limits (stage 4: wallets.account_number)
+    expect(SCHEMA_VERSION).toBe(4); // 2026-12-28: transactions.title and items (stage 5: cost_minor, spending_limits; stage 4: wallets.account_number)
   });
 
   it('unknown paths give 404 JSON', async () => {

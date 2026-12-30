@@ -14,6 +14,9 @@ export type SpendingPeriod = (typeof SPENDING_PERIODS)[number];
 /** Said in the limit form, on the limit cards and in the README. */
 export const WEEK_START_TEXT = 'Weeks run Monday to Sunday.';
 
+/** On the limits card inside Transactions' Charts (2026-12-28), under the filters it does not follow. Home's card does not say it. */
+export const LIMITS_OWN_WINDOW_TEXT = 'Each limit counts its own day, week, month, year or dates, not the filters above.';
+
 export const PERIOD_LABEL: Record<SpendingPeriod, string> = {
   day: 'Per day',
   week: 'Per week',

@@ -6,6 +6,8 @@ export * from './entities';
 export * from './seeds';
 export * from './ledger';
 export * from './analytics';
+export * from './loans';
+export * from './filters';
 export * from './account';
 export * from './folds';
 export * from './limits';

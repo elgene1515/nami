@@ -244,6 +244,6 @@ describe('a page older than the API', () => {
     expect(err).toBeInstanceOf(ApiRequestError);
     expect([err.status, err.code]).toEqual([426, 'upgrade_required']);
     expect(err.message).toMatch(/Reload the page/);
-    expect(SCHEMA_VERSION).toBe(3);
+    expect(SCHEMA_VERSION).toBe(4); // 4 since 2026-12-28 (transaction title and items)
   });
 });
