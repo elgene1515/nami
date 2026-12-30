@@ -7,7 +7,7 @@ import { createApp } from './app';
 import { AUTH_RATE_LIMIT, fromThisPc, setTrustProxy } from './auth/limit';
 import { DevAuth, devSecretFromFile } from './auth/verifier';
 import { API_ROOT, ConfigError, loadConfig } from './config';
-import { openDatabase } from './db/client';
+import { openDatabase, openPostgres } from './db/client';
 import { OutboxMailer, RoutingMailer, SmtpMailer, RefusingMailer } from './mail/mailer';
 import { readDatasetId } from './sync/devices';
 
@@ -17,8 +17,10 @@ async function main(): Promise<void> {
 
   const config = loadConfig();
   setTrustProxy(config.trustProxy);
-  fs.mkdirSync(config.dataDir, { recursive: true });
-  const database = await openDatabase(config.dataDir);
+  // Online (DB_HOST set): the managed PostgreSQL. On the PC: PGlite in apps/api/.data.
+  const database = process.env.DB_HOST?.trim()
+    ? await openPostgres(process.env)
+    : (fs.mkdirSync(config.dataDir, { recursive: true }), await openDatabase(config.dataDir));
   const datasetId = await readDatasetId(database.db);
   const secret = config.devJwtSecret ?? devSecretFromFile(config.dataDir);
   const app = createApp({

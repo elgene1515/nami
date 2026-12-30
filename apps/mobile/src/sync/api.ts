@@ -93,7 +93,8 @@ export class PhoneApi {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: controller.signal,
+        // Type-only: Node's and React Native's AbortSignal types clash.
+        signal: controller.signal as RequestInit['signal'],
       });
       text = await res.text();
     } catch {

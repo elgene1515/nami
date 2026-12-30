@@ -1,3 +1,6 @@
+import pg from 'pg';
+import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
+import { migrate as migratePg } from 'drizzle-orm/node-postgres/migrator';
 // Opens the server database. v1 uses PGlite only (PostgreSQL inside Node):
 // a folder on disk when the user starts the API, or memory only in tests.
 // (The postgres-js driver for hosted PostgreSQL comes with the Supabase move.)
@@ -31,4 +34,21 @@ export async function openDatabase(dataDir: string | null): Promise<Database> {
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
   return { db, close: () => client.close() };
+}
+
+/** Online: Wasmer's managed PostgreSQL. TLS stays on; its CA is private, so the chain is not checked. */
+export async function openPostgres(env: NodeJS.ProcessEnv): Promise<Database> {
+  const pool = new pg.Pool({
+    host: env.DB_HOST,
+    port: Number(env.DB_PORT),
+    database: env.DB_NAME,
+    user: env.DB_USERNAME,
+    password: env.DB_PASSWORD,
+    ssl: { rejectUnauthorized: false },
+    options: '-c timezone=UTC',
+  });
+  pool.on('error', (err) => console.error('Database connection error:', err.message));
+  const db = drizzlePg(pool, { schema });
+  await migratePg(db, { migrationsFolder: MIGRATIONS_DIR });
+  return { db: db as unknown as Db, close: () => pool.end() };
 }

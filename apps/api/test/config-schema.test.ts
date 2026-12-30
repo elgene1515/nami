@@ -50,6 +50,7 @@ describe('loadConfig', () => {
         SMTP_HOST: 'smtp.example.com',
         MAIL_FROM: 'Nami <app@example.com>',
         CORS_ORIGINS: 'https://nami.example.com',
+        DB_HOST: 'db.example.com',
       }).production,
     ).toBe(true);
     expect(() => loadConfig({ DEV_JWT_SECRET: 'short' })).toThrow(/at least 32/);

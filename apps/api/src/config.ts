@@ -84,6 +84,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (corsOrigins.length === 0 || corsOrigins.some((o) => !o.startsWith('https://'))) {
       throw new ConfigError('CORS_ORIGINS must list only https:// addresses with NODE_ENV=production');
     }
+    if (!env.DB_HOST?.trim()) throw new ConfigError('DB_HOST is required with NODE_ENV=production');
   }
   // Everyone signs in with a password or PIN (stage 4 part B). DEV_LOGIN_CODE
   // no longer turns anything on (garp-stage4 S4); a leftover line from the
