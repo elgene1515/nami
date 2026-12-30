@@ -38,6 +38,7 @@ async function main(): Promise<void> {
     // The PC itself (loopback, no proxy, no other site in its browser) gets a larger per-email code window
     // (garp-stage4 RS1). These accounts never run hosted: config.ts allows them only in development or test.
     // Online there is no "this PC": every caller gets the normal per-email code window.
+    webDir: process.env.WEB_DIST_DIR?.trim() || undefined,
     isThisPc: config.production ? () => false : (c) => fromThisPc(c, config.corsOrigins),
   });
 

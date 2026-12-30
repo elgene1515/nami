@@ -1,5 +1,6 @@
 // The Hono app. Tests call it in-process with app.request(); server.ts puts it
 // on a port when the user starts the API.
+import { serveStatic } from '@hono/node-server/serve-static';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { OLDEST_SAFE_SCHEMA_VERSION, SAFE_TEXT_MESSAGE, SCHEMA_VERSION, isSafeText, normalizeEmail } from '@nami/shared';
 import { Hono, type Context } from 'hono';
@@ -46,6 +47,7 @@ export interface AppDeps {
    * pass their own. Not set: every caller counts as another device, and the
    * answers do not mention the PC (for example behind a proxy).
    */
+  webDir?: string;
   isThisPc?: (c: Context) => boolean;
 }
 
@@ -180,6 +182,12 @@ export function createApp(deps: AppDeps) {
   app.get('/sync/pull', async (c) => c.json(await handlePull(db, c.var.userId, c.req.query() as Record<string, string>, syncOpts)));
   app.route('/api', readRoutes(db, deps.datasetId));
   app.route('/account', accountRoutes(accounts));
+
+  // Online: the web app's built files, at the same address as the API.
+  if (deps.webDir) {
+    app.use('/*', serveStatic({ root: deps.webDir }));
+    app.get('*', serveStatic({ path: `${deps.webDir}/index.html` }));
+  }
 
   return app;
 }
