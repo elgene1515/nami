@@ -42,7 +42,16 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ PORT: 'eighty' })).toThrow(ConfigError);
     expect(() => loadConfig({ PORT: '70000' })).toThrow(ConfigError);
     expect(() => loadConfig({ AUTH_MODE: 'supabase' })).toThrow(/not available in v1/);
-    expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/never run with NODE_ENV=production/);
+    expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/DEV_JWT_SECRET is required/);
+    expect(
+      loadConfig({
+        NODE_ENV: 'production',
+        DEV_JWT_SECRET: 'x'.repeat(40),
+        SMTP_HOST: 'smtp.example.com',
+        MAIL_FROM: 'Nami <app@example.com>',
+        CORS_ORIGINS: 'https://nami.example.com',
+      }).production,
+    ).toBe(true);
     expect(() => loadConfig({ DEV_JWT_SECRET: 'short' })).toThrow(/at least 32/);
   });
 

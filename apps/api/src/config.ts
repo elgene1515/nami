@@ -22,6 +22,7 @@ export interface Config {
   corsOrigins: string[];
   minSchemaVersion: number;
   nodeEnv: string;
+  production: boolean;
   /**
    * The dev sign-in (no password) is never turned on by the settings
    * (garp-stage4 S4): only the tests turn it on, by passing the flag to
@@ -57,9 +58,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       `AUTH_MODE=${authMode} is not available in v1 (only "dev"; Supabase sign-in comes with the Supabase move)`,
     );
   }
-  // garp-stage1 N4: only these, in any letter case ("Production" or "prod" no longer slip through).
-  if (!['development', 'test'].includes(nodeEnv.toLowerCase())) {
-    throw new ConfigError(`AUTH_MODE=dev runs only with NODE_ENV development or test; it must never run with NODE_ENV=${nodeEnv}`);
+  // garp-stage1 N4: only these, in any letter case ("prod" still does not slip through).
+  const envName = nodeEnv.toLowerCase();
+  const production = envName === 'production';
+  if (!['development', 'test', 'production'].includes(envName)) {
+    throw new ConfigError(`NODE_ENV must be development, test or production (not ${nodeEnv})`);
   }
 
   const secret = env.DEV_JWT_SECRET?.trim() || null;
@@ -73,6 +76,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     .map((s) => s.trim())
     .filter(Boolean);
 
+  // Online (NODE_ENV=production): nothing may fall back to the PC-only defaults.
+  if (production) {
+    if (secret === null) throw new ConfigError('DEV_JWT_SECRET is required with NODE_ENV=production (at least 32 characters)');
+    if (!env.SMTP_HOST?.trim()) throw new ConfigError('SMTP_HOST and the other SMTP settings are required with NODE_ENV=production');
+    if (corsOrigins.length === 0 || corsOrigins.some((o) => !o.startsWith('https://'))) {
+      throw new ConfigError('CORS_ORIGINS must list only https:// addresses with NODE_ENV=production');
+    }
+  }
   // Everyone signs in with a password or PIN (stage 4 part B). DEV_LOGIN_CODE
   // no longer turns anything on (garp-stage4 S4); a leftover line from the
   // stage 3 Wi-Fi steps only gets a note, so the API still starts.
@@ -94,6 +105,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // ignore costs (below 3) or titles and items (below 4).
     minSchemaVersion: Math.max(int(env, 'MIN_SCHEMA_VERSION', OLDEST_SAFE_SCHEMA_VERSION, 0, 1000), OLDEST_SAFE_SCHEMA_VERSION),
     nodeEnv,
+    production,
     devLoginEnabled: false,
     devLoginNote,
     smtp: smtpSettings(env),
