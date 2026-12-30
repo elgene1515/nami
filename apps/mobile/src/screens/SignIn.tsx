@@ -77,7 +77,7 @@ export function SignInScreen() {
   const app = useApp();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const [url, setUrl] = useState(app.apiUrl ?? 'http://192.168.');
+  const [url, setUrl] = useState(app.apiUrl ?? process.env.EXPO_PUBLIC_API_URL ?? 'http://192.168.');
   const [step, setStep] = useState<Step>({ name: 'signin', identifier: app.session?.user.email });
   const [check, setCheck] = useState<{ kind: 'info' | 'err'; text: string } | null>(null);
   const [checking, setChecking] = useState(false);

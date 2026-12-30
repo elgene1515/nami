@@ -1,0 +1,15 @@
+{
+  "cli": { "appVersionSource": "local" },
+  "build": {
+    "online": {
+      "node": "24.24.0",
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "NAMI_ONLINE": "1",
+        "EXPO_PUBLIC_API_URL": "https://shp-nami.wasmer.app",
+        "EXPO_NO_TELEMETRY": "1"
+      }
+    }
+  }
+}

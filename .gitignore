@@ -21,3 +21,5 @@ ios/
 # Signing keys never belong in the project (README "Build the APK at home")
 *.keystore
 *.jks
+
+credentials.json
